@@ -148,31 +148,41 @@ function show(msg,retry){st.innerHTML=msg+(retry?'<br><button type="button" id="
 var fromHash=decodeURIComponent((location.hash||'').replace(/^#/,''));
 if(ok(fromHash))put(fromHash);
 var u=ok(fromHash)?fromHash:get();
-var last=0;
+var CK='gagyebu_cache',SLOTS=[9,13,20]; /* 정해진 동기화 시각(시) */
+function saveV(V){try{localStorage.setItem(CK,JSON.stringify({t:Date.now(),V:V}));}catch(e){}}
+function cached(){try{return JSON.parse(localStorage.getItem(CK)||'null');}catch(e){return null;}}
+/* 지금 직전의 정해진 시각 */
+function lastSlot(){var n=new Date(),b=null;for(var k=0;k<2&&!b;k++){var d=new Date(n);d.setDate(d.getDate()-k);for(var i=SLOTS.length-1;i>=0;i--){d.setHours(SLOTS[i],0,0,0);if(d<=n){b=d.getTime();break;}}}return b||0;}
+function show2(V){st.classList.remove('on');st.innerHTML='';document.getElementById('app').innerHTML='';render(V);}
 function load(){
   show('불러오는 중',false);
   fetch(u+'&mode=data',{cache:'no-store'}).then(function(r){return r.json();}).then(function(V){
-    st.classList.remove('on');st.innerHTML='';document.getElementById('app').innerHTML='';
-    render(V);last=Date.now();
+    saveV(V);show2(V);
   }).catch(function(){show('숫자를 못 받았어',true);});
 }
 function toast(msg){var t=document.getElementById('toast');if(!t){t=document.createElement('div');t.id='toast';t.className='toast';document.body.appendChild(t);}t.textContent=msg;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(function(){t.classList.remove('on');},3500);}
 var busy=false;
-window.gSync=function(btn){
-  if(busy||!u)return;busy=true;btn.classList.add('busy');btn.querySelector('em').textContent='정리 중';
+function btnOf(){return document.querySelector('.today.sync');}
+function setBtn(on){var b=btnOf();if(!b)return;b.classList.toggle('busy',on);var e=b.querySelector('em');if(e)e.textContent=on?'정리 중':'동기화';}
+function doSync(){
+  if(busy||!u)return;busy=true;setBtn(true);
   var res;
   fetch(u+'&mode=sync',{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){res=j;return fetch(u+'&mode=data',{cache:'no-store'});})
   .then(function(r){return r.json();}).then(function(V){
-    document.getElementById('app').innerHTML='';render(V);last=Date.now();busy=false;
+    saveV(V);show2(V);busy=false;
     if(!res.ok){toast(res.msg||'정리하다 막혔어');return;}
     var m=res.added?res.added+'건 적었어':'새로 적을 문자 없음';
     if(res.unknown)m+=' · '+res.unknown+'건은 분류 모름';
     if(res.left)m+=' · '+res.left+'건은 아침에 정리';
     toast(m);
-  }).catch(function(){busy=false;btn.classList.remove('busy');btn.querySelector('em').textContent='동기화';toast('연결이 안 돼. 잠시 뒤 다시 눌러 줘');});
-};
-if(u&&ok(u)){load();
-  document.addEventListener('visibilitychange',function(){if(!document.hidden&&Date.now()-last>5*60*1000)load();});
+  }).catch(function(){busy=false;setBtn(false);toast('연결이 안 돼. 잠시 뒤 다시 눌러 줘');});
+}
+window.gSync=function(){doSync();};
+/* 켤 때는 저장해 둔 화면만 보여 주고, 정해진 시각이 지났을 때만 동기화 */
+function due(){var c=cached();if(c&&c.t<lastSlot())doSync();}
+if(u&&ok(u)){var c0=cached();
+  if(c0&&c0.V){show2(c0.V);due();}else load();
+  document.addEventListener('visibilitychange',function(){if(!document.hidden)due();});
 }else{
   var ask=document.getElementById('ask');ask.hidden=false;
   document.getElementById('save').onclick=function(){
