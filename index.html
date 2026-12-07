@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="가계부">
+<meta name="theme-color" content="#E6F0FF">
+<meta name="robots" content="noindex">
+<title>가계부</title>
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
+<style>
+  html, body { margin: 0; height: 100%; background: #E6F0FF; }
+  body {
+    font-family: 'Pretendard Variable', Pretendard, local('Pretendard'), 'Apple SD Gothic Neo', 'Malgun Gothic', '맑은 고딕', sans-serif;
+    color: #1F2747; padding-top: env(safe-area-inset-top); box-sizing: border-box;
+  }
+  iframe { display: block; width: 100%; height: 100%; border: 0; }
+  .ask { display: none; padding: 48px 24px; }
+  .ask h1 { font-size: 24px; font-weight: 900; margin: 0 0 8px; }
+  .ask p { font-size: 15px; font-weight: 400; color: #6C7390; line-height: 1.6; margin: 0 0 18px; }
+  .ask input { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; padding: 14px; border: 1.5px solid #C3C9D8; border-radius: 14px; background: #fff; }
+  .ask button { margin-top: 12px; width: 100%; font: inherit; font-size: 16px; font-weight: 700; padding: 14px; border: 0; border-radius: 14px; background: #2F5FD0; color: #fff; }
+  .ask .err { color: #B3302A; font-size: 14px; margin-top: 10px; min-height: 20px; }
+</style>
+</head>
+<body>
+<div class="ask" id="ask">
+  <h1>가계부 주소 넣기</h1>
+  <p>처음 한 번만 넣으면 돼요. 주소는 이 폰에만 저장되고 다른 곳으로 보내지 않아요.</p>
+  <input id="url" type="url" inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec?k=…">
+  <button id="save" type="button">저장하고 열기</button>
+  <div class="err" id="err" aria-live="polite"></div>
+</div>
+<script>
+  // 열쇠 주소는 이 저장소에 넣지 않는다. 주소 뒤 #부분이나 이 폰의 저장소에서만 읽는다.
+  var KEY = 'gagyebu_url';
+  function ok(u) { return /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec\?k=[\w-]+$/.test(u); }
+  function get() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
+  function put(u) { try { localStorage.setItem(KEY, u); } catch (e) {} }
+  function open(u) {
+    var f = document.createElement('iframe');
+    f.src = u; f.title = '가계부';
+    f.setAttribute('allow', 'clipboard-write');
+    document.body.appendChild(f);
+  }
+  var fromHash = decodeURIComponent((location.hash || '').replace(/^#/, ''));
+  if (ok(fromHash)) put(fromHash);
+  var u = ok(fromHash) ? fromHash : get();
+  if (u && ok(u)) open(u);
+  else {
+    document.getElementById('ask').style.display = 'block';
+    document.getElementById('save').onclick = function () {
+      var v = document.getElementById('url').value.trim();
+      if (!ok(v)) { document.getElementById('err').textContent = '가계부 주소가 아니에요. /exec?k= 로 끝나는 주소를 넣어 주세요.'; return; }
+      put(v); location.hash = encodeURIComponent(v); location.reload();
+    };
+  }
+</script>
+</body>
+</html>
