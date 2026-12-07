@@ -154,8 +154,14 @@ function vm_() {
   const monthRows = L.filter(function (r) { return r.date.slice(0, 7) === mo; });
   const daily = []; for (let i = 1; i <= nDays; i++) daily.push(0);
   const items = {};
-  monthRows.forEach(function (r) { const dd = Number(r.date.slice(8)); daily[dd - 1] += r.amount; (items[dd] = items[dd] || []).push([r.memo, groupOf(r), r.sub || r.cat, r.card, r.amount]); });
-  Object.keys(items).forEach(function (k) { items[k].sort(function (a, b) { return b[4] - a[4]; }); });
+  const smsT = smsTimes_();
+  monthRows.forEach(function (r) {
+    const dd = Number(r.date.slice(8)); daily[dd - 1] += r.amount;
+    const tk = r.date + '|' + r.amount; const hm = (smsT[tk] && smsT[tk].length) ? smsT[tk].shift() : '';
+    (items[dd] = items[dd] || []).push([r.memo, groupOf(r), r.sub || r.cat, r.card, r.amount, hm]);
+  });
+  // 결제시간 이른 순, 시간 모르는 줄은 맨 아래
+  Object.keys(items).forEach(function (k) { items[k].sort(function (a, b) { return a[5] && b[5] ? (a[5] < b[5] ? -1 : a[5] > b[5] ? 1 : 0) : a[5] ? -1 : b[5] ? 1 : b[4] - a[4]; }); });
   const plans = {};
   plan.filter(function (p) { return p.date.slice(0, 7) === mo; }).forEach(function (p) { const dd = Number(p.date.slice(8)); (plans[dd] = plans[dd] || []).push([p.name, p.amount, p.card]); });
   const dow = new Date(t + 'T00:00:00Z').getUTCDay();
@@ -176,6 +182,27 @@ function vm_() {
     next: plan.slice(0, 3).map(function (p) { return { date: p.date, md: md_(p.date), dday: diff_(t, p.date), name: p.name, amount: p.amount }; }),
     week: week
   };
+}
+
+// 수신함 문자에서 결제시각 찾기: '날짜|금액' → ['HH:mm', ...] (날짜 상세를 시간순으로 보여 주는 데 씀)
+function smsTimes_() {
+  const map = {};
+  try {
+    const sh = sheet_('수신함'); const n = sh.getLastRow(); if (n < 2) return map;
+    sh.getRange(2, 1, n - 1, 3).getValues().forEach(function (r) {
+      const s = String(r[2] || '').replace(/\s+/g, ' ');
+      if (/취소/.test(s)) return;
+      const t = s.match(/(\d{2})\/(\d{2}) (\d{2}):(\d{2})/); if (!t) return;
+      const a = s.match(/([\d,]+)원/) || s.match(/출금 ([\d,]+)/); if (!a) return;
+      let y = (r[0] instanceof Date) ? r[0].getFullYear() : new Date().getFullYear();
+      if (r[0] instanceof Date && t[1] === '12' && r[0].getMonth() === 0) y--;
+      const k = y + '-' + t[1] + '-' + t[2] + '|' + Number(a[1].replace(/,/g, ''));
+      const hm = t[3] + ':' + t[4];
+      map[k] = map[k] || []; if (map[k].indexOf(hm) < 0) map[k].push(hm);
+    });
+    Object.keys(map).forEach(function (k) { map[k].sort(); });
+  } catch (e) {}
+  return map;
 }
 
 // ───────── 문자 → 가계부 ─────────

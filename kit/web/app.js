@@ -115,7 +115,7 @@ function close(){body.classList.remove('open');cal.querySelectorAll('.sel').forE
 function open(btn,d){
   cal.querySelectorAll('.sel').forEach(x=>x.classList.remove('sel'));btn.classList.add('sel');
   const dw=W[(V.lead+d-1)%7];
-  const tx=(V.items[d]||[]),pl=(V.plans[d]||[]),tot=tx.reduce((a,r)=>a+r[4],0);
+  const tx=(V.items[d]||[]).map((r,i)=>[r,i]).sort((a,b)=>{const x=a[0][5]||'',y=b[0][5]||'';return x&&y?(x<y?-1:x>y?1:a[1]-b[1]):x?-1:y?1:a[1]-b[1];}).map(e=>e[0]),pl=(V.plans[d]||[]),tot=tx.reduce((a,r)=>a+r[4],0);
   document.getElementById('sdt').textContent=`${V.m}월 ${d}일 ${dw}요일${d===T?' · 오늘':''}`;
   const totEl=document.getElementById('stot'),vs=document.getElementById('svs'),mix=document.getElementById('smix');
   if(tx.length){totEl.innerHTML=`${won(tot)}<small>원</small>`;
@@ -124,7 +124,7 @@ function open(btn,d){
     const by={};tx.forEach(r=>by[r[1]]=(by[r[1]]||0)+r[4]);const ks=Object.keys(by).sort((a,b)=>by[b]-by[a]);
     mix.innerHTML=`<div class="mix">${ks.map(k=>`<i style="flex:${by[k]};background:${gOf(k).c}"></i>`).join('')}</div><div class="mixk">${ks.map(k=>`<span class="num"><i style="background:${gOf(k).c}"></i>${esc(k)} ${won(by[k])}</span>`).join('')}</div>`;
   }else{totEl.innerHTML=pl.length?'<span style="font-size:22px">예정</span>':`0<small>원</small>`;vs.innerHTML='';mix.innerHTML='';}
-  const row=r=>{const g=gOf(r[1]),sub=subLabel(r[1],r[2],r[0]);return `<li><div class="ic" style="background:${g.bg};color:${g.c}">${svg(g.ic)}</div><div class="t"><b>${esc(cleanMemo(r[0])||'(이름 없음)')}</b><small>${esc(r[1])}${sub&&sub!==r[1]?' · '+esc(sub):''}${r[3]?' · '+esc(r[3]):''}</small></div><div class="a num">${won(r[4])}</div></li>`;};
+  const row=r=>{const g=gOf(r[1]),sub=subLabel(r[1],r[2],r[0]);return `<li><div class="ic" style="background:${g.bg};color:${g.c}">${svg(g.ic)}</div><div class="t"><b>${esc(cleanMemo(r[0])||'(이름 없음)')}</b><small>${r[5]?`<em class="tm num">${esc(r[5])}</em> · `:''}${esc(r[1])}${sub&&sub!==r[1]?' · '+esc(sub):''}${r[3]?' · '+esc(r[3]):''}</small></div><div class="a num">${won(r[4])}</div></li>`;};
   const prow=p=>{const g=G['구독'];return `<li class="plan"><div class="ic" style="background:${g.bg};color:${g.c}">${svg(g.ic)}</div><div class="t"><b>${esc(p[0])}<span class="tagp">예정</span></b><small>구독${p[2]?' · '+esc(p[2]):''}</small></div><div class="a num">${won(p[1])}</div></li>`;};
   let s='';
   if(tx.length)s+=`<ul>${tx.map(row).join('')}</ul>`;
