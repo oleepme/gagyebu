@@ -145,7 +145,9 @@ function get(){try{return localStorage.getItem(KEY);}catch(e){return null;}}
 function put(u){try{localStorage.setItem(KEY,u);}catch(e){}}
 var st=document.getElementById('state');
 function show(msg,retry){st.innerHTML=msg+(retry?'<br><button type="button" id="retry">다시 불러오기</button>':'');st.classList.add('on');if(retry)document.getElementById('retry').onclick=load;}
-var fromHash=decodeURIComponent((location.hash||'').replace(/^#/,''));
+/* 붙여 넣은 글 어디에 있든 열쇠 주소만 뽑아냄 (화면 주소째·여러 번 인코딩돼도 됨) */
+function pick(v){v=String(v||'').trim();for(var i=0;i<4;i++){var m=v.match(/https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec\?k=[\w-]+/);if(m)return m[0];try{var d=decodeURIComponent(v);if(d===v)break;v=d;}catch(e){break;}}return '';}
+var fromHash=pick(location.hash);
 if(ok(fromHash))put(fromHash);
 var u=ok(fromHash)?fromHash:get();
 var CK='gagyebu_cache';
@@ -182,7 +184,7 @@ if(u&&ok(u)){var c0=cached();
 }else{
   var ask=document.getElementById('ask');ask.hidden=false;
   document.getElementById('save').onclick=function(){
-    var v=document.getElementById('url').value.trim();
+    var v=pick(document.getElementById('url').value);
     if(!ok(v)){document.getElementById('err').textContent='가계부 주소가 아니에요. /exec?k= 로 끝나는 주소를 넣어 주세요.';return;}
     put(v);location.hash=encodeURIComponent(v);location.reload();
   };
