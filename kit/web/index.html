@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="가계부">
+<meta name="theme-color" content="#E6F0FF">
+<meta name="robots" content="noindex">
+<title>가계부</title>
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="ask" id="ask" hidden>
+  <h1>가계부 주소 넣기</h1>
+  <p>처음 한 번만 넣으면 돼요. 주소는 이 폰에만 저장돼요.</p>
+  <input id="url" type="url" inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec?k=…">
+  <button id="save" type="button">저장하고 열기</button>
+  <div class="err" id="err" aria-live="polite"></div>
+</div>
+<div class="state" id="state" aria-live="polite"></div>
+<div class="wrap" id="app"></div>
+<div class="dim" id="dim"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="날짜 상세">
+  <div class="grab"></div>
+  <div class="sh"><div><div class="dt" id="sdt"></div><div class="tot num" id="stot"></div><div id="svs"></div></div>
+    <button class="x" type="button" aria-label="닫기" id="sx"><svg class="i" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+  <div id="smix"></div>
+  <div id="sbody"></div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
