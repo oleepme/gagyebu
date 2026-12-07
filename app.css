@@ -29,6 +29,13 @@ svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-widt
 /* 머리 */
 .hd2{padding:6px 20px 0;display:flex;justify-content:space-between;align-items:flex-end}
 .hd2 .today{display:flex;align-items:center;gap:5px;font-size:12.5px;font-weight:700;color:var(--mute)}
+.hd2 .sync{font:inherit;font-size:12.5px;font-weight:700;color:var(--mute);background:none;border:0;padding:4px 0;margin:-4px 0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.hd2 .sync em{font-style:normal;font-weight:700;color:var(--main);margin-left:4px}
+.hd2 .sync.busy .i{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.hd2 .sync.busy .i{animation:none}}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translate(-50%,12px);background:#1F2430;color:#fff;font-size:14px;font-weight:700;padding:11px 18px;border-radius:999px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:50;white-space:nowrap}
+.toast.on{opacity:1;transform:translate(-50%,0)}
 .hd2 .today .i{width:13px;height:13px}
 .hd2 h1{font-family:var(--neo);font-weight:900;font-size:34px;letter-spacing:-1px;line-height:1.1;margin-top:6px;position:relative;z-index:0}
 .hd2 h1 span{color:var(--main);position:relative}

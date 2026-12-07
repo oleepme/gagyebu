@@ -32,7 +32,7 @@ const T=V.d, perDay=V.per_day||0, todayLeft=perDay-V.today_spent;
 
 /* 머리 */
 let h=`<div class="hd2 o1"><div>
-  <div class="today">${svg(I.ref)}${V.m}월 ${V.d}일 ${W[V.dow]}요일 · ${esc(V.at)} 기준</div>
+  <button type="button" class="today sync" onclick="window.gSync&&gSync(this)">${svg(I.ref)}<span>${V.m}월 ${V.d}일 ${W[V.dow]}요일 · ${esc(V.at)} 기준</span><em>동기화</em></button>
   <h1><span>${V.m}월</span> 가계부</h1></div>
   <div class="badge${todayLeft<0?' ov':''}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><small>${todayLeft<0?'오늘 넘음':'오늘 남은 돈'}</small><b class="num">${man(Math.abs(todayLeft))}</b></div></div>`;
 
@@ -156,6 +156,21 @@ function load(){
     render(V);last=Date.now();
   }).catch(function(){show('숫자를 못 받았어',true);});
 }
+function toast(msg){var t=document.getElementById('toast');if(!t){t=document.createElement('div');t.id='toast';t.className='toast';document.body.appendChild(t);}t.textContent=msg;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(function(){t.classList.remove('on');},3500);}
+var busy=false;
+window.gSync=function(btn){
+  if(busy||!u)return;busy=true;btn.classList.add('busy');btn.querySelector('em').textContent='정리 중';
+  var res;
+  fetch(u+'&mode=sync',{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){res=j;return fetch(u+'&mode=data',{cache:'no-store'});})
+  .then(function(r){return r.json();}).then(function(V){
+    document.getElementById('app').innerHTML='';render(V);last=Date.now();busy=false;
+    if(!res.ok){toast(res.msg||'정리하다 막혔어');return;}
+    var m=res.added?res.added+'건 적었어':'새로 적을 문자 없음';
+    if(res.unknown)m+=' · '+res.unknown+'건은 분류 모름';
+    if(res.left)m+=' · '+res.left+'건은 아침에 정리';
+    toast(m);
+  }).catch(function(){busy=false;btn.classList.remove('busy');btn.querySelector('em').textContent='동기화';toast('연결이 안 돼. 잠시 뒤 다시 눌러 줘');});
+};
 if(u&&ok(u)){load();
   document.addEventListener('visibilitychange',function(){if(!document.hidden&&Date.now()-last>5*60*1000)load();});
 }else{
