@@ -148,7 +148,7 @@ function show(msg,retry){st.innerHTML=msg+(retry?'<br><button type="button" id="
 var fromHash=decodeURIComponent((location.hash||'').replace(/^#/,''));
 if(ok(fromHash))put(fromHash);
 var u=ok(fromHash)?fromHash:get();
-var CK='gagyebu_cache',SLOTS=[9,13,20]; /* 정해진 동기화 시각(시) */
+var CK='gagyebu_cache',SLOTS=[9]; /* 아침 정기 작업(08:52) 결과를 받아 오는 시각(시) */
 function saveV(V){try{localStorage.setItem(CK,JSON.stringify({t:Date.now(),V:V}));}catch(e){}}
 function cached(){try{return JSON.parse(localStorage.getItem(CK)||'null');}catch(e){return null;}}
 /* 지금 직전의 정해진 시각 */
@@ -178,8 +178,8 @@ function doSync(){
   }).catch(function(){busy=false;setBtn(false);toast('연결이 안 돼. 잠시 뒤 다시 눌러 줘');});
 }
 window.gSync=function(){doSync();};
-/* 켤 때는 저장해 둔 화면만 보여 주고, 정해진 시각이 지났을 때만 동기화 */
-function due(){var c=cached();if(c&&c.t<lastSlot())doSync();}
+/* 켤 때는 저장해 둔 화면만. 동기화는 버튼으로만, 9시 지나 처음 열 때는 아침 정기 작업 결과만 읽어 옴 */
+function due(){var c=cached();if(c&&c.t<lastSlot()&&!busy)load();}
 if(u&&ok(u)){var c0=cached();
   if(c0&&c0.V){show2(c0.V);due();}else load();
   document.addEventListener('visibilitychange',function(){if(!document.hidden)due();});
