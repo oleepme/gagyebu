@@ -218,7 +218,7 @@ if(B&&!B.err&&(B.accts||[]).length){
     (B.flow||[]).filter(r=>r[5]==='정산'&&r[2]==='입'&&r[6]&&String(r[0]).slice(0,7)===V.today.slice(0,7)).forEach(r=>{const g=String(r[6]).split('›')[0];
       if(!(g in pv))return;pv[g]=Math.max(0,pv[g]-r[3]);const ik=Object.keys(pi).find(k=>/정산|돌려/.test(k))||Object.keys(pi)[0];if(ik)pi[ik]=Math.max(0,pi[ik]-r[3]);});}
   const P=EX.pl,NM={'생활비용':'생활','문화생활비':'게임','건강':'병원','미분류':'분류 안 됨','사회생활비':'모임'};
-  const ent=o=>Object.keys(o||{}).map(k=>[NM[k]||k,o[k],k]).sort((a,b)=>b[1]-a[1]);
+  const ent=o=>Object.keys(o||{}).filter(k=>o[k]>0).map(k=>[NM[k]||k,o[k],k]).sort((a,b)=>b[1]-a[1]);
   const inc=ent(P.inc),fix=ent(P.fix),vari=ent(P.vari),iS=tot(inc),fS=tot(fix),vS=tot(vari),it=P.int||0,mid=iS-fS-it,res=mid-vS;
   const dot=c=>`<i class="dot" style="background:${c}"></i>`;
   const CG={'게임':'유흥','식비':'식비','구독':'구독','분류 안 됨':'미분류','쇼핑':'쇼핑','병원':'필수','생활':'필수','모임':'필수'};
@@ -250,7 +250,7 @@ if(B&&!B.err&&(B.accts||[]).length){
       let o=banks.map(a=>t4(`<i class="chip2 bk"></i>`+esc(a),z(a).i?man(z(a).i):'',z(a).o?man(z(a).o):'',a in balOf?man(balOf[a]):'',{q:'acct:'+a})
         +aKeys.filter(k=>isK(k)&&(CHK[k]||'신한 주거래')===a).map(k=>t4(`<span class="kid">└</span><i class="chip2 cd"></i>`+esc(k)+'<small class="kd">이 통장에서 빠짐</small>','',z(k).o?man(z(k).o):'','',{q:'acct:'+k,cls:'sub'})).join('')).join('');
       const cards=aKeys.filter(isC);
-      if(cards.length)o+=t4('카드빚','이번 달 긁음','','갚을 돈',{cls:'th cdh'})+cards.map(c=>t4(`<i class="chip2 cd"></i>`+esc(c),'',z(c).o?man(z(c).o):'',man(owe(c)),{q:'acct:'+c,cls:'cdr'})).join('');
+      if(cards.length)o+=t4('카드빚','','이번 달 긁음','갚을 돈',{cls:'th cdh'})+cards.map(c=>t4(`<i class="chip2 cd"></i>`+esc(c),'',z(c).o?man(z(c).o):'',man(owe(c)),{q:'acct:'+c,cls:'cdr'})).join('');
       return o;})()}
     ${t4('합계',man(sI),man(sO),'',{cls:'tf'})}
     <p class="sn">체크카드는 연결된 통장 밑에, 신용카드는 카드빚으로 따로 봐</p></div></div>`;
