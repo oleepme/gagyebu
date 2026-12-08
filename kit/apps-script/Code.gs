@@ -1,5 +1,5 @@
 // 카드 문자 자동 가계부 (스프레드시트에 붙는 Apps Script 하나로 끝)
-// 시트 탭 3개: '수신함'(문자가 쌓임) · '가계부'(정리된 지출) · '현황판'(설정과 한마디)
+// 시트 탭 4개: '수신함'(문자가 쌓임), '가계부'(정리된 지출), '현황판'(설정과 한마디), '원장'(통장, 카드 모든 돈 흐름)
 // 처음 한 번: makeKey() 실행 → 웹 앱으로 배포 → showLinks() 실행해서 주소 확인 → installTrigger() 실행
 
 const TZ = 'Asia/Seoul';
@@ -78,7 +78,16 @@ function readLedger_() {
   if (n < 2) return [];
   return sh.getRange(2, 1, n - 1, 6).getValues().map(function (v) {
     return { date: isoOf_(v[0]), cat: String(v[1] || '').trim(), sub: String(v[2] || '').trim(), amount: num_(v[3]), card: String(v[4] || '').trim(), memo: String(v[5] || '').trim() };
-  }).filter(function (r) { return r.date && r.amount; });
+  }).filter(function (r) { return r.date && r.amount; }).concat(splits_());
+}
+
+// 더치페이: 원장 H칸 '정산' + I칸 분류가 있는 입금은 그 분류 지출에서 뺀다 (가계부에 마이너스 줄처럼)
+function splits_() {
+  const sh = SS().getSheetByName('원장'); if (!sh) return [];
+  const n = sh.getLastRow(); if (n < 2) return [];
+  return sh.getRange(2, 1, n - 1, 11).getValues().filter(function (v) { return String(v[7]).trim() === '정산' && String(v[3]).trim() === '입' && String(v[8]).trim(); })
+    .map(function (v) { const c = String(v[8]).split('›'); return { date: isoOf_(v[0]), cat: c[0].trim(), sub: (c[1] || '').trim(), amount: -num_(v[4]), card: '', memo: (String(v[10] || '').trim() || String(v[6] || '').trim()) + ' (친구 몫)', split: true }; })
+    .filter(function (r) { return r.date && r.amount; });
 }
 
 // 현황판: A칸 이름, B칸 값, C·D·E 칸 추가 정보
@@ -97,6 +106,10 @@ function readBoard_() {
       .filter(function (f) { return f.name && f.amount > 0 && f.day >= 1 && f.day <= 31; }),
     subs: pre('구독 ').map(function (v) { return { name: String(v[0]).trim().slice(3).trim(), amount: num_(v[1]), card: String(v[2] || '').trim(), freq: String(v[3] || '').trim(), last: isoOf_(v[4]) }; })
       .filter(function (s) { return s.amount > 0 && s.last && ['매월', '매주', '매년'].indexOf(s.freq) >= 0; }),
+    me: String(get('내 이름') || '').trim(), main: String(get('주거래') || '').trim(),
+    rename: pre('통장이름 ').map(function (v) { return [String(v[0]).trim().slice(5).trim(), String(v[1] || '').trim()]; }).filter(function (x) { return x[0] && x[1]; }),
+    checks2: pre('체크 ').map(function (v) { return [String(v[0]).trim().slice(3).trim(), String(v[1] || '').trim()]; }).filter(function (x) { return x[0]; }),
+    bs: vals.filter(function (v) { return /^(자산|부채|전세) /.test(String(v[0]).trim()) && num_(v[1]) > 0; }).map(function (v) { const a = String(v[0]).trim(); return [a.slice(0, 2), a.slice(3).trim(), num_(v[1])]; }),
     rules: pre('규칙 ').map(function (v) { return { word: String(v[0]).trim().slice(3).trim(), cat: String(v[1] || '').trim(), sub: String(v[2] || '').trim() }; }).filter(function (r) { return r.word && r.cat; })
   };
 }
@@ -189,7 +202,8 @@ function vm_() {
     month_limit: B.limits.reduce(function (s, x) { return s + x.limit; }, 0),
     daily: daily, items: items, plans: plans,
     next: allPlan.slice(0, 3).map(function (p) { return { date: p.date, md: md_(p.date), dday: diff_(t, p.date), name: p.name, amount: p.amount, kind: p.kind }; }),
-    week: week
+    week: week,
+    cardRules: B.cards, book: book_(B, t)
   };
 }
 
@@ -221,12 +235,13 @@ function syncSms_() {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) return { ok: false, msg: '다른 정리가 도는 중이야' };
   try {
+    try { ledgerSync_(); } catch (err) { Logger.log('원장: ' + err); }
     const inbox = sheet_('수신함'); const n = inbox.getLastRow();
     if (n < 2) return { ok: true, added: 0, left: 0 };
     const rows = inbox.getRange(2, 1, n - 1, 4).getValues();
     const parsed = rows.map(function (r) { return parseSms_(r[2], r[0]); });
     const pending = []; rows.forEach(function (r, i) { if (String(r[3] || '') === '' && String(r[2] || '').trim() !== '') pending.push(i); });
-    const B = readBoard_(); const learned = readLedger_().filter(function (r) { return r.cat && r.cat !== '미분류' && r.memo; });
+    const B = readBoard_(); const learned = readLedger_().filter(function (r) { return !r.split && r.cat && r.cat !== '미분류' && r.memo; });
 
     const out = []; const mark = {};
     pending.forEach(function (i) {
@@ -267,20 +282,20 @@ function parseSms_(text, received) {
   let m;
   if (/취소/.test(flat)) return null;
   // 신한 신용: 신한카드(1234)승인 홍*동 5,830원(일시불)12/03 19:17 가게 누적…
-  m = flat.match(/^신한카드\(\d+\)승인 \S+ ([\d,]+)원\([^)]*\)\s*(\d{2})\/(\d{2}) \d{2}:\d{2} (.+?)(?: 누적[\d,]+원)?$/);
-  if (m) return { kind: 'pay', card: '신한카드', amount: num(m[1]), date: day(m[2], m[3]), merchant: m[4] };
+  m = flat.match(/^신한카드\(\d+\)승인 \S+ ([\d,]+)원\([^)]*\)\s*(\d{2})\/(\d{2}) (\d{2}):(\d{2}) (.+?)(?: 누적([\d,]+)원)?$/);
+  if (m) return { kind: 'pay', card: '신한카드', amount: num(m[1]), date: day(m[2], m[3]), mm: m[2], dd: m[3], hh: m[4], mi: m[5], merchant: m[6], cum: m[7] ? num(m[7]) : null };
   // 신한 해외: 신한(1234)해외승인 홍*동 KRW 7,560 (US)12/04 21:45 가게 …
-  m = flat.match(/^신한\(\d+\)해외승인 \S+ (KRW [\d,.]+|[\d,.]+ 달러) \(\w+\)\s*(\d{2})\/(\d{2}) \d{2}:\d{2} (.+?)(?: 누적[\d,]+원)?$/);
-  if (m) return { kind: 'pay', card: '신한카드', overseas: true, amount: /^KRW/.test(m[1]) ? krw(m[1]) : 0, date: day(m[2], m[3]), merchant: m[4] };
+  m = flat.match(/^신한\(\d+\)해외승인 \S+ (KRW [\d,.]+|[\d,.]+ 달러) \(\w+\)\s*(\d{2})\/(\d{2}) (\d{2}):(\d{2}) (.+?)(?: 누적([\d,]+)원)?$/);
+  if (m) return { kind: 'pay', card: '신한카드', overseas: true, amount: /^KRW/.test(m[1]) ? krw(m[1]) : 0, usd: /달러/.test(m[1]) ? m[1] : '', date: day(m[2], m[3]), mm: m[2], dd: m[3], hh: m[4], mi: m[5], merchant: m[6], cum: m[7] ? num(m[7]) : null };
   // 신한 체크: [신한체크승인] 홍*동(1234) 12/03 09:22 (금액)2,300원 가게
   m = flat.match(/^\[신한체크승인\] \S+ (\d{2})\/(\d{2}) (\d{2}):(\d{2}) \(금액\)([\d,]+)원 (.+)$/);
   if (m) return { kind: 'pay', card: '신한체크', amount: num(m[5]), date: day(m[1], m[2]), mm: m[1], dd: m[2], hh: m[3], mi: m[4], merchant: m[6] };
   // 현대: 줄바꿈 모양 (현대 네이버 승인 / 현대 체크 승인 / … 해외승인)
-  m = s.match(/^(현대[^\n]*승인)\n[^\n]*\n(KRW [\d,.]+|[\d,]+원)[^\n]*\n(\d{2})\/(\d{2}) (\d{2}):(\d{2})\n([^\n]+)/);
-  if (m) return { kind: 'pay', card: /체크/.test(m[1]) ? '현대체크' : '현대카드', overseas: /해외/.test(m[1]), amount: /^KRW/.test(m[2]) ? krw(m[2]) : num(m[2]), date: day(m[3], m[4]), mm: m[3], dd: m[4], hh: m[5], mi: m[6], merchant: m[7].trim() };
+  m = s.match(/^(현대[^\n]*승인)\n[^\n]*\n(KRW [\d,.]+|[\d,]+원)[^\n]*\n(\d{2})\/(\d{2}) (\d{2}):(\d{2})\n([^\n]+)(?:\n누적([\d,]+)원)?/);
+  if (m) return { kind: 'pay', card: /체크/.test(m[1]) ? '현대체크' : '현대카드', overseas: /해외/.test(m[1]), amount: /^KRW/.test(m[2]) ? krw(m[2]) : num(m[2]), date: day(m[3], m[4]), mm: m[3], dd: m[4], hh: m[5], mi: m[6], merchant: m[7].trim(), cum: m[8] ? num(m[8]) : null };
   // 신한은행 입출금: 신한12/02 20:14 / 계좌 / 출금 6,300 / …
-  m = s.match(/^신한(\d{2})\/(\d{2}) (\d{2}):(\d{2})\n([\d-]+)\n(출금|입금)\s+([\d,]+)/);
-  if (m) return { kind: 'bank', mm: m[1], dd: m[2], hh: m[3], mi: m[4], io: m[6], amount: num(m[7]) };
+  m = s.match(/^신한(\d{2})\/(\d{2}) (\d{2}):(\d{2})\n([\d-]+)\n(출금|입금)\s+([\d,]+)(?:\n잔액\s+([\d,]+))?(?:\n\s*([^\n]+))?/);
+  if (m) return { kind: 'bank', bank: '신한', acct: m[5], date: day(m[1], m[2]), mm: m[1], dd: m[2], hh: m[3], mi: m[4], io: m[6], amount: num(m[7]), bal: m[8] != null ? num(m[8]) : null, party: (m[9] || '').trim() };
   // 카드사 안내 문자
   if (/^\[(\S*카드)\]/.test(flat) && !/승인/.test(flat)) return { kind: 'info' };
   return null;
@@ -299,3 +314,108 @@ function findTwin_(parsed, i, b) {
 
 // 편집기에서 시험: 화면 숫자가 계산되는지 로그로 확인
 function testData() { Logger.log(JSON.stringify(vm_()).slice(0, 2000)); }
+
+// ───────── 원장: 통장, 카드의 모든 돈 흐름 ─────────
+// 칸: A 일시 | B 통로 | C 계좌(통장 별명 또는 카드 이름) | D 입출 | E 금액 | F 잔액(통장) 또는 누적(카드)
+//     G 상대 | H 종류 | I 분류 | J 묶음 | K 메모 | L 수신함 행
+// 종류: 지출, 수입, 이동(내 통장끼리), 카드대금, 고정비, 이자, 환불, 정산(친구가 보낸 내 몫 아닌 돈), 확인필요, 통장반영(체크카드와 같은 출금), 인증(1원)
+// 계좌번호는 적지 않는다. 처음 보는 통장은 '신한 통장1'처럼 별명을 붙이고, 현황판 '통장이름 ○○' 줄로 바꿔 부른다.
+const LEDGER_HEAD = ['일시', '통로', '계좌', '입출', '금액', '잔액,누적', '상대', '종류', '분류', '묶음', '메모', '수신함행'];
+function ledgerSheet_() {
+  let sh = SS().getSheetByName('원장');
+  if (!sh) { sh = SS().insertSheet('원장'); sh.getRange(1, 1, 1, 12).setValues([LEDGER_HEAD]); sh.setFrozenRows(1); }
+  return sh;
+}
+// 계좌번호 → 별명. 번호 자체는 시트에 안 남기고 스크립트 속성에 해시로만 기억
+function acctAlias_(bank, acct) {
+  const P = PropertiesService.getScriptProperties();
+  const h = Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, acct)).slice(0, 16);
+  let a = P.getProperty('ACCT_' + h);
+  if (!a) { const n = Number(P.getProperty('ACCT_N') || 0) + 1; P.setProperty('ACCT_N', String(n)); a = bank + ' 통장' + n; P.setProperty('ACCT_' + h, a); }
+  return a;
+}
+function stamp_(p) { const y = p.date instanceof Date ? p.date.getFullYear() : new Date().getFullYear(); return y + '-' + p.mm + '-' + p.dd + ' ' + p.hh + ':' + p.mi; }
+
+function ledgerSync_() {
+  const sh = ledgerSheet_(); const inbox = sheet_('수신함'); const n = inbox.getLastRow(); if (n < 2) return 0;
+  const ln = sh.getLastRow();
+  const old = ln > 1 ? sh.getRange(2, 1, ln - 1, 12).getValues() : [];
+  const done = old.reduce(function (m, v) { return Math.max(m, num_(v[11])); }, 1);
+  if (done >= n) return 0;
+  const B = readBoard_(); const learned = readLedger_().filter(function (r) { return !r.split && r.cat && r.cat !== '미분류' && r.memo; });
+  const rows = inbox.getRange(2, 1, n - 1, 3).getValues(); const parsed = rows.map(function (r) { return parseSms_(r[2], r[0]); });
+  const out = [];
+  for (let i = done - 1; i < rows.length; i++) {
+    const p = parsed[i]; const rowNo = i + 2; if (!p || p.kind === 'info' || p.hh == null) continue;
+    if (p.kind === 'pay') {
+      const c = classify_(p.merchant, B.rules, learned);
+      const memo = p.usd ? p.usd + (p.amount ? '' : ' (원화 확정 전)') : '';
+      out.push([stamp_(p), '문자', p.card, '출', p.amount || '', p.cum == null ? '' : p.cum, p.merchant, '지출', c.cat === '미분류' ? '' : c.cat + (c.sub ? '›' + c.sub : ''), '', memo, rowNo]);
+    } else if (p.kind === 'bank') {
+      const acct = acctAlias_(p.bank, p.acct); const io = p.io === '입금' ? '입' : '출';
+      let kind = '', bundle = '';
+      const twin = io === '출' ? findTwin_(parsed, i, p) : -1;
+      const party = p.party || '';
+      if (twin >= 0) { kind = '통장반영'; bundle = parsed[twin].card + ' ' + (twin + 2) + '행'; }
+      else if (p.amount <= 10 && io === '입') kind = '인증';
+      else if (B.me && party.replace(/\s/g, '') === B.me.replace(/\s/g, '')) kind = '이동';
+      else if (io === '출' && /카드/.test(party)) kind = '카드대금';
+      else if (io === '출' && /이자/.test(party)) kind = '이자';
+      else if (io === '출' && B.fixeds.some(function (f) { return f.amount === p.amount || party.indexOf(f.name) >= 0; })) kind = '고정비';
+      else if (io === '입' && B.salary && p.amount >= B.salary * 0.6) kind = '수입';
+      else if (io === '입' && /환불|취소/.test(party)) kind = '환불';
+      else kind = io === '입' ? '확인필요' : '지출';
+      out.push([stamp_(p), '문자', acct, io, p.amount, p.bal == null ? '' : p.bal, party, kind, kind === '수입' ? '월급' : '', bundle, '', rowNo]);
+    }
+  }
+  // 내 통장끼리: 같은 금액, 반대 방향, 다른 통장, 3분 안이면 둘 다 '이동'
+  const all = old.map(function (v, k) { return { v: v, row: k + 2 }; }).slice(-30).concat(out.map(function (v) { return { v: v, row: 0 }; }));
+  const ts = function (v) { return v[0] instanceof Date ? v[0].getTime() : new Date(String(v[0]).replace(' ', 'T') + ':00').getTime(); };
+  all.forEach(function (a, x) {
+    if (a.v[3] !== '출' || ['이동', '통장반영', '카드대금'].indexOf(a.v[7]) >= 0 || /카드$|체크$/.test(a.v[2])) return;
+    const b = all.find(function (q, y) { return y !== x && q.v[3] === '입' && q.v[2] !== a.v[2] && num_(q.v[4]) === num_(a.v[4]) && q.v[7] !== '이동' && Math.abs(ts(q.v) - ts(a.v)) <= 180000; });
+    if (!b) return; a.v[7] = '이동'; b.v[7] = '이동'; a.v[8] = ''; b.v[8] = '';
+    [a, b].forEach(function (z) { if (z.row) sh.getRange(z.row, 8, 1, 2).setValues([['이동', '']]); });
+  });
+  if (out.length) sh.getRange(sh.getLastRow() + 1, 1, out.length, 12).setValues(out);
+  return out.length;
+}
+
+// 화면 '원장' 페이지에 줄 숫자
+function book_(B, t) {
+  const sh = SS().getSheetByName('원장'); if (!sh || sh.getLastRow() < 2) return { err: '원장 없음' };
+  const v = sh.getRange(2, 1, sh.getLastRow() - 1, 11).getValues();
+  const ren = {}; B.rename.forEach(function (x) { ren[x[0]] = x[1]; });
+  const nm = function (a) { a = String(a || '').trim(); return ren[a] || a; };
+  const at = function (x) { return x instanceof Date ? Utilities.formatDate(x, TZ, 'yyyy-MM-dd HH:mm') : String(x || ''); };
+  const accts = {}, cards = {};
+  v.forEach(function (r) {
+    const a = nm(r[2]); if (!a) return;
+    if (/카드$/.test(a)) { if (r[5] !== '' && r[5] != null) cards[a] = num_(r[5]); }
+    else if (!/체크$/.test(a) && r[5] !== '' && r[5] != null) accts[a] = num_(r[5]);
+  });
+  const from = add_(t, -40), mo = t.slice(0, 7);
+  const flow = v.filter(function (r) { const k = String(r[7]); return k !== '통장반영' && k !== '인증' && k !== '중복' && at(r[0]).slice(0, 10) >= from; })
+    .map(function (r) { return [at(r[0]), nm(r[2]), String(r[3]), num_(r[4]), String(r[6] || ''), String(r[7] || ''), String(r[8] || ''), String(r[10] || '')]; })
+    .sort(function (a, b) { return a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0; }).slice(0, 400);
+  const pays = flow.filter(function (r) { return r[5] === '수입' && /월급/.test(r[6]); });
+  const names = Object.keys(accts);
+  const main = names.indexOf(B.main) >= 0 ? B.main : (pays[0] ? pays[0][1] : names[0]) || '';
+  const chk = {}; B.checks2.forEach(function (x) { chk[x[0]] = x[1] || main; });
+  flow.forEach(function (r) { if (/체크$/.test(r[1]) && !chk[r[1]]) chk[r[1]] = main; });
+  const inc = {}, fix = {}; let it = 0;
+  flow.filter(function (r) { return r[0].slice(0, 7) === mo; }).forEach(function (r) {
+    if (r[5] === '수입' || r[5] === '환불' || (r[5] === '정산' && !r[6])) { const k = r[6] || r[4] || '기타'; inc[k] = (inc[k] || 0) + r[3]; }
+    if (r[5] === '고정비') fix[r[4] || '고정비'] = (fix[r[4] || '고정비'] || 0) + r[3];
+    if (r[5] === '이자') it += r[3];
+  });
+  return {
+    accts: names.map(function (a) { return { name: a, bal: accts[a] }; }).sort(function (a, b) { return (b.name === main) - (a.name === main); }),
+    cards: Object.keys(cards).map(function (c) { return { name: c, bal: cards[c] }; }),
+    main: main, chk: chk, pay: pays[0] ? pays[0][3] : B.salary, fixIn: B.fixed, flow: flow,
+    ex: { bs: B.bs, pl: { inc: inc, fix: fix, int: it, vari: {}, usd: 0 } }
+  };
+}
+
+// 편집기에서 시험: 원장에 무엇이 붙을지 (쓰지는 않음)
+function testLedger() { Logger.log(JSON.stringify(book_(readBoard_(), isoOf_(new Date()))).slice(0, 3000)); }
