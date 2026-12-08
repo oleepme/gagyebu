@@ -61,9 +61,6 @@ let PLAN=null;
   PLAN={bills:L,net,before,pay1,pay2,near,keep,prepay,at2,due2,later,free,days,debt,wk:x=>Math.max(0,x)/days*7};
   V.cash=debt;V.subs=0;V.budget=free;V.per_day=free>0?Math.floor(free/days/100)*100:0;V.days_left=days;V.end=addD(pay2,-1);V.endMd=mdOf(V.end);
 })();
-/* 정산(친구가 나눠 낸 돈)은 가계부 탭 분류 지출에서도 뺌 */
-((V.book&&V.book.flow)||[]).filter(r=>r[5]==='정산'&&r[2]==='입'&&r[6]&&String(r[0]).slice(0,7)===V.today.slice(0,7)).forEach(r=>{const g=String(r[6]).split('›')[0],c=(V.cats||[]).find(x=>x.group===g);
-  if(c){c.spent=Math.max(0,c.spent-r[3]);c.over=Math.max(0,c.spent-c.limit);}V.month_spent=Math.max(0,(V.month_spent||0)-r[3]);});
 const T=V.d, perDay=V.per_day||0, todayLeft=perDay-V.today_spent;
 
 /* 머리 */
@@ -162,7 +159,7 @@ if(B&&!B.err&&(B.accts||[]).length){
   const ym=V.today.slice(0,7),MON=FL.filter(x=>x.r[0].slice(0,7)===ym);
   const isFix=r=>/보험료|관리비|후원|수수료|주거비/.test(r[6])||/고정비/.test(r[7]);
   const QF=q=>{const i=q.indexOf(':'),k=i<0?q:q.slice(0,i),v=i<0?'':q.slice(i+1);
-    if(k==='inc')return x=>['수입','정산','환불'].includes(x.r[5]);
+    if(k==='inc')return x=>['수입','정산','환불'].includes(x.r[5])&&!(x.r[5]==='정산'&&x.r[6]);
     if(k==='fix')return x=>x.r[5]==='지출'&&isFix(x.r);
     if(k==='int')return x=>x.r[5]==='이자';
     if(k==='cat')return x=>x.r[5]==='지출'&&!isFix(x.r)&&(String(x.r[6]||'').split('›')[0]||'미분류')===v;
@@ -219,7 +216,11 @@ if(B&&!B.err&&(B.accts||[]).length){
       if(!(g in pv))return;pv[g]=Math.max(0,pv[g]-r[3]);const ik=Object.keys(pi).find(k=>/정산|돌려/.test(k))||Object.keys(pi)[0];if(ik)pi[ik]=Math.max(0,pi[ik]-r[3]);});}
   const P=EX.pl,NM={'생활비용':'생활','문화생활비':'게임','건강':'병원','미분류':'분류 안 됨','사회생활비':'모임'};
   const ent=o=>Object.keys(o||{}).filter(k=>o[k]>0).map(k=>[NM[k]||k,o[k],k]).sort((a,b)=>b[1]-a[1]);
-  const inc=ent(P.inc),fix=ent(P.fix),vari=ent(P.vari),iS=tot(inc),fS=tot(fix),vS=tot(vari),it=P.int||0,mid=iS-fS-it,res=mid-vS;
+  const IT=Object.keys(V.items||{}).flatMap(d=>(V.items[d]||[]).map(r=>[+d,r]));
+  const GV={};IT.forEach(([d,r])=>{GV[r[1]]=(GV[r[1]]||0)+(r[4]||0);});
+  const varG=Object.keys(GV).filter(k=>GV[k]>0).map(k=>[k,GV[k],k]).sort((a,b)=>b[1]-a[1]);
+  const intPlan=Object.keys(V.plans||{}).flatMap(d=>(V.plans[d]||[]).filter(p=>/대출이자|이자/.test(p[0])).map(p=>[+d,p[1]])).filter(x=>x[0]>=V.d);
+  const inc=ent(P.inc),fix=ent(P.fix),vari=varG.length?varG:ent(P.vari),iS=tot(inc),fS=tot(fix),vS=tot(vari),it=P.int||0,mid=iS-fS-it,res=mid-vS,itP=intPlan.reduce((t,x)=>t+x[1],0);
   const dot=c=>`<i class="dot" style="background:${c}"></i>`;
   const CG={'게임':'유흥','식비':'식비','구독':'구독','분류 안 됨':'미분류','쇼핑':'쇼핑','병원':'필수','생활':'필수','모임':'필수'};
   const vmax=Math.max(...vari.map(r=>r[1]),1);
@@ -227,12 +228,12 @@ if(B&&!B.err&&(B.accts||[]).length){
   bR+=`<div class="sec o3"><div class="h3">${svg(I.chart)}이번 달 성적표<em>${V.m}/1 ~ ${V.m}/${V.d}</em></div><div class="st pl2">
     ${prow('들어온 돈','+'+man(iS),'#2E8A62',{q:'inc',cls:'b'})}${inc.map(r=>`<div class="ps"><span>${esc(r[0])}</span><b class="num">${man(r[1])}</b></div>`).join('')}${!inc.length&&before?`<div class="ps"><span>월급</span><b>${pd}일 예정</b></div>`:''}
     ${prow('꼭 나가는 돈','−'+man(fS),'#9AA0A8',{q:'fix',cls:'b'})}
-    ${prow('대출 이자',it?'−'+man(it):'17일, 18일 예정','#C9661C',{q:it?'int':'',cls:'b',mute:!it})}
+    ${prow('대출 이자',it?'−'+man(it):itP?`−${man(itP)} 예정 (${intPlan.map(x=>x[0]+'일').join(', ')})`:'없음','#C9661C',{q:it?'int':'',cls:'b',mute:!it})}
     <div class="psub"><span>여기까지 남은 돈</span><b class="num" style="color:${mid<0?NEG:POS}">${big(mid)}</b></div>
     ${prow('내가 쓴 돈','−'+man(vS),'#E0473C',{cls:'b'})}
-    ${vari.map(r=>{const g=G[CG[r[0]]]||G['필수'];return prow(esc(r[0]),man(r[1]),g.c,{q:'cat:'+r[2],cls:'c',bar:r[1]/vmax*100});}).join('')}
+    ${vari.map(r=>{const g=G[varG.length?r[0]:CG[r[0]]]||G['필수'];return prow(esc(r[0]),man(r[1]),g.c,{q:(varG.length?'g:':'cat:')+r[2],cls:'c',bar:r[1]/vmax*100});}).join('')}
     <div class="pres${res<0?' ov':''}"><span>이번 달 남은 돈</span><b class="num">${big(res)}</b></div>
-    <p class="sn">카드는 긁은 날 기준${P.usd?`, 달러 결제 ${P.usd}건은 아직 안 넣음`:''}</p></div></div>`;
+    <p class="sn">쓴 돈은 가계부 탭과 같은 기록, 카드는 긁은 날 기준${P.usd?`, 달러 결제 ${P.usd}건은 원화 확정 전이라 아직 안 넣음`:''}</p></div></div>`;
 
   /* 3. 어디에 얼마 썼나 (합계잔액) */
   const AT={};const addA=(a,k,v)=>{(AT[a]=AT[a]||{i:0,o:0})[k]+=v;};
@@ -275,7 +276,7 @@ if(B&&!B.err&&(B.accts||[]).length){
       const x=e.target.closest('.xp');if(!x)return;
       const nx=x.nextElementSibling;
       if(nx&&nx.classList.contains('dt')){nx.remove();x.classList.remove('op');return;}
-      const q=x.dataset.q;x.insertAdjacentHTML('afterend',detail(MON.filter(QF(q)),q));x.classList.add('op');});
+      const q=x.dataset.q;x.insertAdjacentHTML('afterend',q.startsWith('g:')?`<div class="dt">${IT.filter(e=>e[1][1]===q.slice(2)).sort((a,b)=>b[0]-a[0]).map(([d,r])=>`<div class="dr"><span class="d num">${V.m}/${d}${r[5]?' '+esc(r[5]):''}</span><span class="n">${esc(cleanMemo(r[0]))}<small>${esc(r[2]||'')} ${esc(r[3]||'')}</small></span><b class="num">−${won(r[4])}</b></div>`).join('')}</div>`:detail(MON.filter(QF(q)),q));x.classList.add('op');});
     let ly=scrollY;addEventListener('scroll',()=>{const n=document.getElementById('vnav');if(!n)return;const y=scrollY;if(Math.abs(y-ly)<8)return;n.classList.toggle('hid',y>ly&&y>80);ly=y;},{passive:true});};
 }
 if(V.cardLeft&&!PLAN){const L=V.cardLeft.left;h=h.replace('<!--CL-->',`<div class="cl${L>0?' ov':''}"><span>${esc(V.cardLeft.md)} 월급날 갚고 ${L>0?'남는 카드빚':'남는 돈'}</span><b class="num">${man(Math.abs(L))}</b></div>`);}
