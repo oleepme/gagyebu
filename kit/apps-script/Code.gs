@@ -93,6 +93,8 @@ function readBoard_() {
     salary: num_(get('월급')), payday: num_(get('월급날')) || 25, fixed: num_(get('고정비')),
     cards: pre('카드 ').map(function (v) { return { name: String(v[0]).trim().slice(3).trim(), due: num_(v[1]), start: num_(v[2]) || 1 }; }).filter(function (c) { return c.name && c.due; }),
     limits: pre('한도 ').map(function (v) { return { group: String(v[0]).trim().slice(3).trim(), limit: num_(v[1]) }; }).filter(function (x) { return x.group && x.limit > 0; }),
+    fixeds: pre('고정 ').map(function (v) { return { name: String(v[0]).trim().slice(3).trim(), amount: num_(v[1]), card: String(v[2] || '').trim(), day: num_(v[3]) }; })
+      .filter(function (f) { return f.name && f.amount > 0 && f.day >= 1 && f.day <= 31; }),
     subs: pre('구독 ').map(function (v) { return { name: String(v[0]).trim().slice(3).trim(), amount: num_(v[1]), card: String(v[2] || '').trim(), freq: String(v[3] || '').trim(), last: isoOf_(v[4]) }; })
       .filter(function (s) { return s.amount > 0 && s.last && ['매월', '매주', '매년'].indexOf(s.freq) >= 0; }),
     rules: pre('규칙 ').map(function (v) { return { word: String(v[0]).trim().slice(3).trim(), cat: String(v[1] || '').trim(), sub: String(v[2] || '').trim() }; }).filter(function (r) { return r.word && r.cat; })
@@ -102,6 +104,7 @@ function readBoard_() {
 // ───────── 화면에 줄 숫자 ─────────
 function vm_() {
   const L = readLedger_(); const B = readBoard_();
+  if (!B.fixed) B.fixed = B.fixeds.reduce(function (s, f) { return s + f.amount; }, 0);   // 고정비 칸이 비면 '고정 ○○' 줄 합계
   const t = isoOf_(new Date()); const ym = ymd_(t); const y = ym[0], m = ym[1], d = ym[2];
   const nDays = lastDay_(y, m); const mo = t.slice(0, 7);
   const limitOf = {}; B.limits.forEach(function (x) { limitOf[x.group] = x.limit; });
@@ -121,6 +124,11 @@ function vm_() {
       for (let k = step; k <= 36; k += step) { const dd = clampDay_(l[0], l[1] + k, l[2]); if (dd > horizon) break; if (dd >= t) plan.push({ date: dd, name: s.name, amount: s.amount, card: s.card }); } }
   });
   plan.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : b.amount - a.amount; });
+  // 고정비 예정 (화면 표시용. 쓸 수 있는 돈 계산은 위 '고정비' 합계로 이미 뺌)
+  const fixPlan = [];
+  B.fixeds.forEach(function (f) { for (let k = 0; k <= 2; k++) { const dd = clampDay_(y, m + k, f.day); if (dd >= t && dd <= horizon) fixPlan.push({ date: dd, name: f.name, amount: f.amount, card: f.card, kind: '고정비' }); } });
+  const allPlan = plan.map(function (p) { return { date: p.date, name: p.name, amount: p.amount, card: p.card, kind: '구독' }; }).concat(fixPlan)
+    .sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : b.amount - a.amount; });
   const subsLeft = plan.filter(function (p) { return p.date <= end; }).reduce(function (s, p) { return s + p.amount; }, 0);
 
   // 이번 월급 기간에 쓴 돈 → 쓸 수 있는 돈
@@ -163,7 +171,7 @@ function vm_() {
   // 결제시간 이른 순, 시간 모르는 줄은 맨 아래
   Object.keys(items).forEach(function (k) { items[k].sort(function (a, b) { return a[5] && b[5] ? (a[5] < b[5] ? -1 : a[5] > b[5] ? 1 : 0) : a[5] ? -1 : b[5] ? 1 : b[4] - a[4]; }); });
   const plans = {};
-  plan.filter(function (p) { return p.date.slice(0, 7) === mo; }).forEach(function (p) { const dd = Number(p.date.slice(8)); (plans[dd] = plans[dd] || []).push([p.name, p.amount, p.card]); });
+  allPlan.filter(function (p) { return p.date.slice(0, 7) === mo; }).forEach(function (p) { const dd = Number(p.date.slice(8)); (plans[dd] = plans[dd] || []).push([p.name, p.amount, p.card, p.kind]); });
   const dow = new Date(t + 'T00:00:00Z').getUTCDay();
   const week = []; for (let i = 0; i < 7; i++) { const di = add_(t, i - dow); week.push({ d: Number(di.slice(8)), amount: L.filter(function (r) { return r.date === di; }).reduce(function (s, r) { return s + r.amount; }, 0), future: di > t, today: di === t }); }
   const cardSum = cards.reduce(function (s, c) { return s + c.amount; }, 0);
@@ -179,7 +187,7 @@ function vm_() {
     month_spent: monthRows.reduce(function (s, r) { return s + r.amount; }, 0),
     month_limit: B.limits.reduce(function (s, x) { return s + x.limit; }, 0),
     daily: daily, items: items, plans: plans,
-    next: plan.slice(0, 3).map(function (p) { return { date: p.date, md: md_(p.date), dday: diff_(t, p.date), name: p.name, amount: p.amount }; }),
+    next: allPlan.slice(0, 3).map(function (p) { return { date: p.date, md: md_(p.date), dday: diff_(t, p.date), name: p.name, amount: p.amount, kind: p.kind }; }),
     week: week
   };
 }
