@@ -20,7 +20,7 @@ function doPost(e) {
   let d = {};
   try { d = JSON.parse(e.postData.contents); } catch (err) { return ContentService.createTextOutput('bad'); }
   if (!keyOk_(d.key)) return ContentService.createTextOutput('no');
-  sheet_('수신함').appendRow([new Date(), d.from || '', d.text || '', '']);
+  sheet_('수신함').appendRow([new Date(), d.from || d.sender || '', d.text || '', '']);
   return ContentService.createTextOutput('ok');
 }
 
