@@ -145,35 +145,42 @@ if(B&&!B.err&&(B.accts||[]).length){
   const home=EX.bs.filter(r=>r[0]==='전세').map(r=>[r[1].replace(/\s*\(.*\)$/,''),r[2]]);
   const hv=tot(have),ow=tot(owe),hm=tot(home),net=hv-ow;
   const mm=v=>v==null?'모름':man(v);
+  const big=v=>`${v<0?'-':''}${man(Math.abs(v)).replace(/(억|만)/g,'<small>$1</small>')}`;
+  const trow=(lab,amt)=>`<div class="tr2"><span>${lab}</span><b class="num">${amt}</b></div>`;
   bh+=`<div class="sec o1"><div class="h3">${svg('<path d="M3 21h18M5 21V10l7-6 7 6v11"/>')}지금 내 돈 상태<em>${V.m}/${V.d} 기준</em></div>
-  <div class="st"><div class="bs">
-    <div class="bc"><div class="bh">가진 것</div>${have.map(r=>row(esc(r[0]),mm(r[1]))).join('')}<div class="sr sub"><span class="l">합계</span><b class="num" style="color:${POS}">${man(hv)}</b></div></div>
-    <div class="bc"><div class="bh">갚을 것</div>${owe.map(r=>row(esc(r[0]),mm(r[1]))).join('')}<div class="sr sub"><span class="l">합계</span><b class="num" style="color:${NEG}">${man(ow)}</b></div>
-      ${home.length?`<div class="bh2">전세 빚</div>${home.map(r=>row(esc(r[0]),mm(r[1]))).join('')}<div class="sr sub"><span class="l">합계</span><b class="num">${man(hm)}</b></div>`:''}</div>
+  <div class="hero${net<0?' ov':''}"><div class="k">가진 것에서 갚을 것 빼면</div><div class="v num">${big(net)}</div>
+    <div class="hb"><i style="flex:${Math.max(hv,1)}"></i><i style="flex:${Math.max(ow,1)}"></i></div>
+    <div class="hl num"><span><i></i>가진 것 ${man(hv)}</span><span><i></i>갚을 것 ${man(ow)}</span></div></div>
+  <div class="bs2">
+    <div class="tile g"><div class="tk">가진 것</div><div class="tv num">${big(hv)}</div>${have.map(r=>trow(esc(r[0]),mm(r[1]))).join('')}</div>
+    <div class="tile r"><div class="tk">갚을 것</div><div class="tv num">${big(ow)}</div>${owe.map(r=>trow(esc(r[0]).replace(' (아직 안 낸 것)',''),mm(r[1]))).join('')}</div>
   </div>
-  <div class="sr tot"><span class="l">가진 것에서 갚을 것 빼면</span><b class="num" style="color:${net<0?NEG:POS}">${net<0?'-':''}${man(Math.abs(net))}</b></div>
-  ${home.length?'<p class="sn">전세 빚은 보증금으로 갚는 돈이라 여기서 뺐어</p>':''}</div></div>`;
+  ${home.length?`<div class="tile s"><div class="tk">전세 빚<small>보증금으로 갚는 돈이라 위 계산에서 뺐어</small></div><div class="tv num">${big(hm)}</div>${home.map(r=>trow(esc(r[0]),mm(r[1]))).join('')}</div>`:''}</div>`;
 
   /* 월급날 전망: 다음다음 월급 전까지 낼 카드값만 */
   const pd=V.payday||10,before=V.d<pd,ddPay=before?pd-V.d:(V.nDays-V.d+pd),lim=ddPay+(before?V.nDays:30);
   const cardDue=(V.cards||[]).filter(c=>c.dday<lim).reduce((s,c)=>s+c.amount,0);
   const left=main.bal+(B.pay||0)-(B.fixIn||0)-cardDue;
-  bh+=`<div class="sec o2"><div class="st">
-    <div class="bh">${before?`${V.m}월 ${pd}일 월급 받으면`:`다음 월급(${pd}일) 받으면`}</div>
-    ${row('지금 주거래 통장',man(main.bal))}${row('월급','+'+man(B.pay||0),{c:POS})}${row('고정비 통장으로 보냄','−'+man(B.fixIn||0))}${row('다음 월급 전까지 낼 카드값','−'+man(cardDue))}
-    <div class="sr tot"><span class="l">${left<0?'모자람':'남는 돈'}</span><b class="num" style="color:${left<0?NEG:POS}">${left<0?'-':''}${man(Math.abs(left))}</b></div></div></div>`;
+  bh+=`<div class="sec o2"><div class="tile b pay"><div class="tk">${before?`${V.m}월 ${pd}일 월급 받으면`:`다음 월급(${pd}일) 받으면`}</div>
+    <div class="tv num" style="color:${left<0?NEG:'var(--main2)'}">${big(left)}<small>${left<0?' 모자람':' 남아'}</small></div>
+    ${trow('지금 주거래 통장',man(main.bal))}${trow('월급','+'+man(B.pay||0))}${trow('고정비 통장으로','−'+man(B.fixIn||0))}${trow('다음 월급 전 카드값','−'+man(cardDue))}</div></div>`;
 
   /* 2. 이번 달 성적표 (손익계산서) */
   const P=EX.pl,NM={'생활비용':'생활','문화생활비':'게임','건강':'병원','미분류':'분류 안 됨','사회생활비':'모임'};
   const ent=o=>Object.keys(o||{}).map(k=>[NM[k]||k,o[k],k]).sort((a,b)=>b[1]-a[1]);
   const inc=ent(P.inc),fix=ent(P.fix),vari=ent(P.vari),iS=tot(inc),fS=tot(fix),vS=tot(vari),it=P.int||0,mid=iS-fS-it,res=mid-vS;
-  bR+=`<div class="sec o3"><div class="h3">${svg(I.chart)}이번 달 성적표<em>${V.m}/1 ~ ${V.m}/${V.d}</em></div><div class="st">
-    ${row('들어온 돈','+'+man(iS),{q:'inc',cls:'b',c:POS})}${inc.map(r=>row(esc(r[0]),man(r[1]),{cls:'in'})).join('')}${!inc.length&&before?row('월급',`${pd}일 예정`,{cls:'in',c:'var(--mute)'}):''}
-    ${row('꼭 나가는 돈','−'+man(fS),{q:'fix',cls:'b'})}${fix.map(r=>row(esc(r[0]),man(r[1]),{cls:'in'})).join('')}
-    ${row('대출 이자',it?'−'+man(it):'17일, 18일 예정',{q:it?'int':'',cls:'b',c:it?'':'var(--mute)'})}
-    <div class="sr sub"><span class="l">여기까지 남은 돈</span><b class="num" style="color:${mid<0?NEG:POS}">${mid<0?'-':'+'}${man(Math.abs(mid))}</b></div>
-    ${row('내가 쓴 돈','−'+man(vS),{cls:'b'})}${vari.map(r=>row(esc(r[0]),man(r[1]),{q:'cat:'+r[2],cls:'in'})).join('')}
-    <div class="sr tot"><span class="l">이번 달 남은 돈</span><b class="num" style="color:${res<0?NEG:POS}">${res<0?'-':'+'}${man(Math.abs(res))}</b></div>
+  const dot=c=>`<i class="dot" style="background:${c}"></i>`;
+  const CG={'게임':'유흥','식비':'식비','구독':'구독','분류 안 됨':'미분류','쇼핑':'쇼핑','병원':'필수','생활':'필수','모임':'필수'};
+  const vmax=Math.max(...vari.map(r=>r[1]),1);
+  const prow=(lab,amt,c,o)=>{o=o||{};return `<div class="pr${o.q?' xp':''}${o.cls?' '+o.cls:''}"${o.q?` data-q="${esc(o.q)}"`:''}>${dot(c)}<span class="l">${lab}${o.q?chev:''}</span><b class="num"${o.mute?' style="color:var(--mute);font-weight:400"':''}>${amt}</b>${o.bar!=null?`<span class="pb"><i style="width:${Math.max(o.bar,2)}%;background:${c}"></i></span>`:''}</div>`;};
+  bR+=`<div class="sec o3"><div class="h3">${svg(I.chart)}이번 달 성적표<em>${V.m}/1 ~ ${V.m}/${V.d}</em></div><div class="st pl2">
+    ${prow('들어온 돈','+'+man(iS),'#2E8A62',{q:'inc',cls:'b'})}${inc.map(r=>`<div class="ps"><span>${esc(r[0])}</span><b class="num">${man(r[1])}</b></div>`).join('')}${!inc.length&&before?`<div class="ps"><span>월급</span><b>${pd}일 예정</b></div>`:''}
+    ${prow('꼭 나가는 돈','−'+man(fS),'#9AA0A8',{q:'fix',cls:'b'})}
+    ${prow('대출 이자',it?'−'+man(it):'17일, 18일 예정','#C9661C',{q:it?'int':'',cls:'b',mute:!it})}
+    <div class="psub"><span>여기까지 남은 돈</span><b class="num" style="color:${mid<0?NEG:POS}">${big(mid)}</b></div>
+    ${prow('내가 쓴 돈','−'+man(vS),'#E0473C',{cls:'b'})}
+    ${vari.map(r=>{const g=G[CG[r[0]]]||G['필수'];return prow(esc(r[0]),man(r[1]),g.c,{q:'cat:'+r[2],cls:'c',bar:r[1]/vmax*100});}).join('')}
+    <div class="pres${res<0?' ov':''}"><span>이번 달 남은 돈</span><b class="num">${big(res)}</b></div>
     <p class="sn">카드는 긁은 날 기준${P.usd?`, 달러 결제 ${P.usd}건은 아직 안 넣음`:''}</p></div></div>`;
 
   /* 3. 어디에 얼마 썼나 (합계잔액) */
@@ -185,17 +192,17 @@ if(B&&!B.err&&(B.accts||[]).length){
   const t4=(a,b,c,d,o)=>`<div class="tr${o&&o.cls?' '+o.cls:''}${o&&o.q?' xp':''}"${o&&o.q?` data-q="${esc(o.q)}"`:''}><span class="l">${a}${o&&o.q?chev:''}</span><span class="num pl">${b}</span><span class="num mi">${c}</span><span class="num">${d}</span></div>`;
   bR+=`<div class="sec o4"><div class="h3">${svg('<path d="M3 10h18L12 4z"/><path d="M5 10v8M9 10v8M15 10v8M19 10v8M3 20h18"/>')}어디에 얼마 썼나<em>${V.m}월</em></div><div class="st tb4">
     ${t4('통장과 카드','들어옴','나감','잔액',{cls:'th'})}
-    ${aKeys.map(a=>t4(esc(a),AT[a].i?man(AT[a].i):'',AT[a].o?man(AT[a].o):'',a in balOf?man(balOf[a]):'',{q:'acct:'+a})).join('')}
+    ${aKeys.map(a=>t4(`<i class="chip2 ${/카드$|체크$/.test(a)?'cd':'bk'}"></i>`+esc(a),AT[a].i?man(AT[a].i):'',AT[a].o?man(AT[a].o):'',a in balOf?man(balOf[a]):'',{q:'acct:'+a})).join('')}
     ${t4('합계',man(sI),man(sO),'',{cls:'tf'})}
     <p class="sn">카드 나감은 이번 달 긁은 돈, 체크카드는 주거래 통장에서 빠짐</p></div></div>`;
 
   /* 4. 누구한테 얼마 (거래처별) */
   const CP={};MON.forEach(x=>{if(x.from||x.r[5]!=='지출'||!x.r[3])return;const k=nice(x.r);(CP[k]=CP[k]||{s:0,n:0}).s+=x.r[3];CP[k].n++;});
   const cps=Object.keys(CP).sort((a,b)=>CP[b].s-CP[a].s);
-  const t3=(a,b,c,o)=>`<div class="tr${o&&o.cls?' '+o.cls:''}${o&&o.q?' xp':''}"${o&&o.q?` data-q="${esc(o.q)}"`:''}><span class="l">${a}${o&&o.q?chev:''}</span><span class="num">${b}</span><span class="num">${c}</span></div>`;
+  const t3=(a,b,c,o)=>`<div class="tr${o&&o.cls?' '+o.cls:''}${o&&o.q?' xp':''}"${o&&o.q?` data-q="${esc(o.q)}"`:''}${o&&o.w!=null?` style="--w:${Math.max(o.w,3)}%"`:''}><span class="l">${a}${o&&o.q?chev:''}</span><span class="num">${b}</span><span class="num">${c}</span></div>`;
   bR+=`<div class="sec o5"><div class="h3">${svg('<path d="M3 9h18l-1.5 11h-15z"/><path d="M8 9V6a4 4 0 0 1 8 0v3"/>')}누구한테 얼마<em>${V.m}월, 많이 쓴 순서</em></div><div class="st tb3" id="cpl">
     ${t3('가게나 사람','횟수','쓴 돈',{cls:'th'})}
-    ${cps.map((k,i)=>t3(esc(k),CP[k].n+'번',won(CP[k].s),{q:'cp:'+k,cls:i>=10?'more':''})).join('')}
+    ${cps.map((k,i)=>t3(esc(k),CP[k].n+'번',won(CP[k].s),{q:'cp:'+k,cls:(i>=10?'more ':'')+(i<3?'top':''),w:CP[k].s/CP[cps[0]].s*100})).join('')}
     ${cps.length>10?`<button type="button" class="smore" id="cpm">${cps.length-10}곳 더 보기</button>`:''}</div></div>`;
 
   /* 기록 전체 (접어 둠) */
