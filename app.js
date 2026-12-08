@@ -48,7 +48,7 @@ h+=`<div class="wallet o2"><div class="wh"><b>갚을 돈 ${man(V.cash)}</b></div
   <div class="card${bud<0?' ov':''}">${chip}${nfc}<div class="exp">유효기간<b class="num">${esc(V.endMd)}</b></div>
   <div class="k">${bud<0?'이미 넘은 돈':'쓸 수 있는 돈'}</div>
   <div class="v num">${Math.abs(bm)}<small>만</small></div>
-  <div class="ft"><b class="num">${bud<0?'카드값을 못 막아':`하루 ${won(perDay)}원 · ${V.days_left}일`}</b></div></div></div>`;
+  <div class="ft"><b class="num">${bud<0?'카드값을 못 막아':`하루 ${won(perDay)}원 · ${V.days_left}일`}</b></div></div><!--CL--></div>`;
 
 /* 한마디 */
 if(V.talk||V.checks.length){
@@ -161,9 +161,11 @@ if(B&&!B.err&&(B.accts||[]).length){
   const pd=V.payday||10,before=V.d<pd,ddPay=before?pd-V.d:(V.nDays-V.d+pd),lim=ddPay+(before?V.nDays:30);
   const cardDue=(V.cards||[]).filter(c=>c.dday<lim).reduce((s,c)=>s+c.amount,0);
   const left=main.bal+(B.pay||0)-(B.fixIn||0)-cardDue;
-  bh+=`<div class="sec o2"><div class="tile b pay"><div class="tk">${before?`${V.m}월 ${pd}일 월급 받으면`:`다음 월급(${pd}일) 받으면`}</div>
-    <div class="tv num" style="color:${left<0?NEG:'var(--main2)'}">${big(left)}<small>${left<0?' 모자람':' 남아'}</small></div>
-    ${trow('지금 주거래 통장',man(main.bal))}${trow('월급','+'+man(B.pay||0))}${trow('고정비 통장으로','−'+man(B.fixIn||0))}${trow('다음 월급 전 카드값','−'+man(cardDue))}</div></div>`;
+  const cardNow=(B.cards||[]).reduce((t,c)=>t+(c.bal||0),0),put=Math.max((B.pay||0)-(B.fixIn||0),0),debtLeft=cardNow-put;
+  bh+=`<div class="sec o2"><div class="tile b pay"><div class="tk">${before?`${V.m}월 ${pd}일`:`다음 월급날(${pd}일)`} 월급으로 카드값 미리 갚으면</div>
+    <div class="tv num" style="color:${debtLeft>0?NEG:POS}">${debtLeft>0?big(debtLeft)+'<small> 카드빚 남음</small>':big(-debtLeft)+'<small> 다 갚고 남음</small>'}</div>
+    ${(B.cards||[]).map(c=>trow(esc(c.name)+' 쓴 돈',man(c.bal))).join('')}${trow('월급','+'+man(B.pay||0))}${trow('고정비 통장으로','−'+man(B.fixIn||0))}${trow('카드값 미리 갚는 데 넣는 돈',man(put))}</div></div>`;
+  V.cardLeft={left:debtLeft,md:`${before?V.m:V.m%12+1}/${pd}`};
 
   /* 2. 이번 달 성적표 (손익계산서) */
   const P=EX.pl,NM={'생활비용':'생활','문화생활비':'게임','건강':'병원','미분류':'분류 안 됨','사회생활비':'모임'};
@@ -218,6 +220,7 @@ if(B&&!B.err&&(B.accts||[]).length){
       const q=x.dataset.q;x.insertAdjacentHTML('afterend',detail(MON.filter(QF(q)),q));x.classList.add('op');});
     let ly=scrollY;addEventListener('scroll',()=>{const n=document.getElementById('vnav');if(!n)return;const y=scrollY;if(Math.abs(y-ly)<8)return;n.classList.toggle('hid',y>ly&&y>80);ly=y;},{passive:true});};
 }
+if(V.cardLeft){const L=V.cardLeft.left;h=h.replace('<!--CL-->',`<div class="cl${L>0?' ov':''}"><span>${esc(V.cardLeft.md)} 월급으로 카드값 미리 갚으면</span><b class="num">${L>0?man(L)+' 카드빚 남음':man(-L)+' 남음'}</b></div>`);}
 let VW='main';try{VW=localStorage.getItem('gagyebu_view')||'main';}catch(e){}
 if(!bh)VW='main';
 document.getElementById('app').innerHTML=`<div class="view vmain${VW==='main'?'':' off'}"><div class="colL">${h}</div><div class="colR">${R}</div></div>`
