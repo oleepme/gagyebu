@@ -276,7 +276,7 @@ if(B&&!B.err&&(B.accts||[]).length){
       const x=e.target.closest('.xp');if(!x)return;
       const nx=x.nextElementSibling;
       if(nx&&nx.classList.contains('dt')){nx.remove();x.classList.remove('op');return;}
-      const q=x.dataset.q;x.insertAdjacentHTML('afterend',q.startsWith('g:')?`<div class="dt">${IT.filter(e=>e[1][1]===q.slice(2)).sort((a,b)=>b[0]-a[0]).map(([d,r])=>`<div class="dr"><span class="d num">${V.m}/${d}${r[5]?' '+esc(r[5]):''}</span><span class="n">${esc(cleanMemo(r[0]))}<small>${esc(r[2]||'')} ${esc(r[3]||'')}</small></span><b class="num">−${won(r[4])}</b></div>`).join('')}</div>`:detail(MON.filter(QF(q)),q));x.classList.add('op');});
+      const q=x.dataset.q;x.insertAdjacentHTML('afterend',q.startsWith('g:')?`<div class="dt">${IT.filter(e=>e[1][1]===q.slice(2)).sort((a,b)=>b[0]-a[0]||String(b[1][5]||'').localeCompare(String(a[1][5]||''))).map(([d,r])=>`<div class="dr"><span class="d num">${V.m}/${d}${r[5]?' '+esc(r[5]):''}</span><span class="n">${esc(cleanMemo(r[0]))}<small>${esc(r[2]||'')} ${esc(r[3]||'')}</small></span><b class="num">−${won(r[4])}</b></div>`).join('')}</div>`:detail(MON.filter(QF(q)),q));x.classList.add('op');});
     let ly=scrollY;addEventListener('scroll',()=>{const n=document.getElementById('vnav');if(!n)return;const y=scrollY;if(Math.abs(y-ly)<8)return;n.classList.toggle('hid',y>ly&&y>80);ly=y;},{passive:true});};
 }
 if(V.cardLeft&&!PLAN){const L=V.cardLeft.left;h=h.replace('<!--CL-->',`<div class="cl${L>0?' ov':''}"><span>${esc(V.cardLeft.md)} 월급날 갚고 ${L>0?'남는 카드빚':'남는 돈'}</span><b class="num">${man(Math.abs(L))}</b></div>`);}
