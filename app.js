@@ -220,7 +220,7 @@ if(B&&!B.err&&(B.accts||[]).length){
       const q=x.dataset.q;x.insertAdjacentHTML('afterend',detail(MON.filter(QF(q)),q));x.classList.add('op');});
     let ly=scrollY;addEventListener('scroll',()=>{const n=document.getElementById('vnav');if(!n)return;const y=scrollY;if(Math.abs(y-ly)<8)return;n.classList.toggle('hid',y>ly&&y>80);ly=y;},{passive:true});};
 }
-if(V.cardLeft){const L=V.cardLeft.left;h=h.replace('<!--CL-->',`<div class="cl${L>0?' ov':''}"><span>${esc(V.cardLeft.md)} 월급으로 카드값 미리 갚으면</span><b class="num">${L>0?man(L)+' 카드빚 남음':man(-L)+' 남음'}</b></div>`);}
+if(V.cardLeft){const L=V.cardLeft.left;h=h.replace('<!--CL-->',`<div class="cl${L>0?' ov':''}"><span>${esc(V.cardLeft.md)} 월급날 갚고 ${L>0?'남는 카드빚':'남는 돈'}</span><b class="num">${man(Math.abs(L))}</b></div>`);}
 let VW='main';try{VW=localStorage.getItem('gagyebu_view')||'main';}catch(e){}
 if(!bh)VW='main';
 document.getElementById('app').innerHTML=`<div class="view vmain${VW==='main'?'':' off'}"><div class="colL">${h}</div><div class="colR">${R}</div></div>`
