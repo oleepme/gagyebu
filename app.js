@@ -121,7 +121,7 @@ if(B&&!B.err&&(B.accts||[]).length){
       <div><div class="fsH"><span>가진 돈</span><b class="num" style="color:#2E8A62">${man(hv)}</b></div><ul>${have.map(r=>li(r,'#1F6B4A',{bg:'#E3F3EC',c:'#2E8A62',ic:'<path d="M3 10h18L12 4z"/><path d="M5 10v8M9 10v8M15 10v8M19 10v8M3 20h18"/>'})).join('')}</ul></div>
       <div><div class="fsH"><span>갚을 돈</span><b class="num" style="color:#E0473C">${man(ow)}</b></div><ul>${owe.map((r,i)=>li(r,'#B3362D',{bg:'#FDE3E0',c:'#E0473C',ic:i?I.won:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>'})).join('')}</ul></div>
     </div>
-    ${home.length?`<div class="fsHome"><div class="fsH"><span>전세 빚은 집에 묶인 돈이라 따로 봐</span></div><ul>${home.map(r=>li([r[1],r[2],md(r[3]),r[2]==null?'':r[4]],'#6C7390',{bg:'#fff',c:'#6C7390',ic:'<path d="M3 9.5 12 3l9 6.5V21H3z"/><path d="M9 21v-7h6v7"/>'})).join('')}</ul></div>`:''}
+    ${home.length?`<div class="fsHome"><div class="fsH"><span>전세 빚은 집에 묶인 돈이라 따로 봐</span>${tot(home.map(r=>[0,r[2]]))?`<b class="num" style="color:#6C7390">${man(tot(home.map(r=>[0,r[2]])))}</b>`:''}</div><ul>${home.map(r=>li([r[1],r[2],md(r[3]),r[2]==null?'':r[4]],'#6C7390',{bg:'#fff',c:'#6C7390',ic:'<path d="M3 9.5 12 3l9 6.5V21H3z"/><path d="M9 21v-7h6v7"/>'})).join('')}</ul></div>`:''}
   </div></div>`;
   /* 월급날 전망 */
   const pd=V.payday||10, before=V.d<pd;
