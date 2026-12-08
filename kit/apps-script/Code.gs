@@ -91,7 +91,7 @@ function readBoard_() {
     talk: String(get('한마디') || ''),
     checks: String(get('확인할 것') || '').split(/\n+/).map(function (s) { return s.trim(); }).filter(Boolean),
     salary: num_(get('월급')), payday: num_(get('월급날')) || 25, fixed: num_(get('고정비')),
-    cards: pre('카드 ').map(function (v) { return { name: String(v[0]).trim().slice(3).trim(), due: num_(v[1]), start: num_(v[2]) || 1 }; }).filter(function (c) { return c.name && c.due; }),
+    cards: pre('카드 ').map(function (v) { const st = num_(v[2]) || 1; return { name: String(v[0]).trim().slice(3).trim(), due: num_(v[1]), start: st, back: num_(v[3]) || (st === 1 ? 1 : 2) }; }).filter(function (c) { return c.name && c.due; }),
     limits: pre('한도 ').map(function (v) { return { group: String(v[0]).trim().slice(3).trim(), limit: num_(v[1]) }; }).filter(function (x) { return x.group && x.limit > 0; }),
     fixeds: pre('고정 ').map(function (v) { return { name: String(v[0]).trim().slice(3).trim(), amount: num_(v[1]), card: String(v[2] || '').trim(), day: num_(v[3]) }; })
       .filter(function (f) { return f.name && f.amount > 0 && f.day >= 1 && f.day <= 31; }),
@@ -142,9 +142,10 @@ function vm_() {
     for (let k = 0; k <= 2; k++) {
       const due = clampDay_(y, m + k, c.due); if (due < t) continue;
       const dm = ymd_(due);
-      let from, to;
-      if (c.start === 1) { from = clampDay_(dm[0], dm[1] - 1, 1); to = add_(clampDay_(dm[0], dm[1], 1), -1); }   // 전월 1일~말일
-      else { from = clampDay_(dm[0], dm[1] - 2, c.start); to = add_(clampDay_(dm[0], dm[1] - 1, c.start), -1); }
+      // 이용기간: 결제달에서 back달 전 start일 ~ 그다음 달 start일 하루 전 (카드사 앱 '이용기간'과 꼭 맞출 것)
+      // 예) 결제 10일, 시작 27, back 2 = 전전월 27일~전월 26일 / 결제 12일, 시작 1, back 1 = 전월 1일~말일
+      const from = clampDay_(dm[0], dm[1] - c.back, c.start);
+      const to = add_(clampDay_(dm[0], dm[1] - c.back + 1, c.start), -1);
       if (from > t) continue;
       const amt = L.filter(function (r) { return r.card === c.name && r.date >= from && r.date <= to && r.date <= t; }).reduce(function (s, r) { return s + r.amount; }, 0);
       if (amt > 0) cards.push({ name: c.name, due: md_(due), dday: diff_(t, due), amount: amt });
