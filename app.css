@@ -329,3 +329,9 @@ body.open .vnav{display:none}
 .cat.zero .t b small{font-weight:300;font-size:11.5px;color:#6B7280}
 .cat.zero .r{font-weight:800;color:#B3362D}
 .cat.zero .t b small{display:inline;margin:0}
+.st .tr.sub .l{padding-left:6px;color:var(--mute);font-size:13px}
+.st .tr.sub .kid{margin-right:4px;color:var(--mute)}
+.st .tr.sub .kd{margin-left:6px;font-size:11px;font-weight:300;color:var(--mute)}
+.st .tr.sub{border-top:1px dashed var(--line)}
+.st .tr.cdh{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.st .tr.cdr .num:last-child{color:#B3362D}

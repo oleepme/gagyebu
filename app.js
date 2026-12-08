@@ -61,6 +61,9 @@ let PLAN=null;
   PLAN={net,before,pay1,pay2,near,keep,prepay,at2,due2,later,free,days,debt,wk:x=>Math.max(0,x)/days*7};
   V.cash=debt;V.subs=0;V.budget=free;V.per_day=free>0?Math.floor(free/days/100)*100:0;V.days_left=days;V.end=addD(pay2,-1);V.endMd=mdOf(V.end);
 })();
+/* 정산(친구가 나눠 낸 돈)은 가계부 탭 분류 지출에서도 뺌 */
+((V.book&&V.book.flow)||[]).filter(r=>r[5]==='정산'&&r[2]==='입'&&r[6]&&String(r[0]).slice(0,7)===V.today.slice(0,7)).forEach(r=>{const g=String(r[6]).split('›')[0],c=(V.cats||[]).find(x=>x.group===g);
+  if(c){c.spent=Math.max(0,c.spent-r[3]);c.over=Math.max(0,c.spent-c.limit);}V.month_spent=Math.max(0,(V.month_spent||0)-r[3]);});
 const T=V.d, perDay=V.per_day||0, todayLeft=perDay-V.today_spent;
 
 /* 머리 */
@@ -149,7 +152,7 @@ if(B&&!B.err&&(B.accts||[]).length){
   const nice=r=>{const n=String(r[4]||'');if(/^NICEPAY_결제대$/.test(n))return r[3]>=2000&&r[3]<=3600?'매머드커피':'NICEPAY 결제';if(/매머드커피/.test(n))return '매머드커피';if(n==='주식회사 카')return '카카오';if(/^RAILWAY$/i.test(n))return 'Railway';return AC(n).replace(/_/g,' ')||'(이름 없음)';};
   const tsec=s=>new Date(String(s).replace(' ','T')+':00').getTime();
   const FL=[],used=new Set(),RAW=B.flow||[];
-  RAW.forEach((r,i)=>{if(used.has(i))return;let from='',to='';
+  RAW.forEach((r,i)=>{if(used.has(i)||!r[1]||r[5]==='알림')return;let from='',to='';
     if(r[5]==='이동'){const j=RAW.findIndex((q,k)=>k!==i&&!used.has(k)&&q[5]==='이동'&&q[3]===r[3]&&q[2]!==r[2]&&q[1]!==r[1]&&Math.abs(tsec(q[0])-tsec(r[0]))<=180000);
       if(j>=0){used.add(j);const o=r[2]==='출'?r:RAW[j],n=r[2]==='출'?RAW[j]:r;FL.push({r:o,from:o[1],to:n[1]});return;}
       const other=/머니박스/.test(r[4])?'머니박스':ME.test(r[4])?'다른 은행 내 통장':r[4];
@@ -163,14 +166,14 @@ if(B&&!B.err&&(B.accts||[]).length){
     if(k==='fix')return x=>x.r[5]==='지출'&&isFix(x.r);
     if(k==='int')return x=>x.r[5]==='이자';
     if(k==='cat')return x=>x.r[5]==='지출'&&!isFix(x.r)&&(String(x.r[6]||'').split('›')[0]||'미분류')===v;
-    if(k==='acct')return x=>x.r[1]===v||x.from===v||x.to===v;
+    if(k==='acct')return x=>x.r[1]===v||(!!v&&(x.from===v||x.to===v));
     if(k==='cp')return x=>!x.from&&nice(x.r)===v;return ()=>false;};
   const detail=(xs,q)=>{if(!xs.length)return '<div class="dt"><p class="dn">이번 달엔 없음</p></div>';
     const acct=q.startsWith('acct:')?q.slice(5):'';
     return `<div class="dt">${xs.map(x=>{const r=x.r,inn=r[2]==='입',mv=!!x.from;
       const name=mv?`${esc(x.from)} → ${esc(x.to)}`:esc(nice(r));
       const where=mv||r[1]===acct?'':r[1];
-      return `<div class="dr"><span class="d num">${esc(md(r[0]))} ${esc(r[0].slice(11,16))}</span><span class="n">${name}${where?`<small>${esc(where)}</small>`:''}</span><b class="num${inn&&!mv?' pl':''}${mv?' gy':''}">${r[3]?(mv?'':inn?'+':'−')+won(r[3]):'달러'}</b></div>`;}).join('')}</div>`;};
+      return `<div class="dr"><span class="d num">${esc(md(r[0]))} ${esc(r[0].slice(11,16))}</span><span class="n">${name}${where?`<small>${esc(where)}</small>`:''}</span><b class="num${inn&&!mv?' pl':''}${mv?' gy':''}">${r[3]?(mv?'':inn?'+':'−')+won(r[3]):(()=>{const m=String(r[7]||'').match(/([\d.,]+)\s*달러/);return m?'−$'+m[1]:'금액 모름';})()}</b></div>`;}).join('')}</div>`;};
 
   /* 1. 지금 내 돈 상태 (재무상태표) */
   const have=B.accts.map(a=>[a.name.replace(/^신한 /,'')+' 통장',a.bal,'acct:'+a.name]).concat(EX.bs.filter(r=>r[0]==='자산').map(r=>[r[1],r[2],'']));
@@ -210,6 +213,10 @@ if(B&&!B.err&&(B.accts||[]).length){
   V.cardLeft={left:debtLeft,md:`${before?V.m:V.m%12+1}/${pd}`};
 
   /* 2. 이번 달 성적표 (손익계산서) */
+  /* 친구가 나눠 낸 돈(원장 종류 '정산' + 분류 있음)은 수입 말고 그 분류 지출에서 뺌 */
+  if(EX.pl&&!EX.pl._st){EX.pl._st=1;const pv=EX.pl.vari||{},pi=EX.pl.inc||{};
+    (B.flow||[]).filter(r=>r[5]==='정산'&&r[2]==='입'&&r[6]&&String(r[0]).slice(0,7)===V.today.slice(0,7)).forEach(r=>{const g=String(r[6]).split('›')[0];
+      if(!(g in pv))return;pv[g]=Math.max(0,pv[g]-r[3]);const ik=Object.keys(pi).find(k=>/정산|돌려/.test(k))||Object.keys(pi)[0];if(ik)pi[ik]=Math.max(0,pi[ik]-r[3]);});}
   const P=EX.pl,NM={'생활비용':'생활','문화생활비':'게임','건강':'병원','미분류':'분류 안 됨','사회생활비':'모임'};
   const ent=o=>Object.keys(o||{}).map(k=>[NM[k]||k,o[k],k]).sort((a,b)=>b[1]-a[1]);
   const inc=ent(P.inc),fix=ent(P.fix),vari=ent(P.vari),iS=tot(inc),fS=tot(fix),vS=tot(vari),it=P.int||0,mid=iS-fS-it,res=mid-vS;
@@ -236,9 +243,17 @@ if(B&&!B.err&&(B.accts||[]).length){
   const t4=(a,b,c,d,o)=>`<div class="tr${o&&o.cls?' '+o.cls:''}${o&&o.q?' xp':''}"${o&&o.q?` data-q="${esc(o.q)}"`:''}><span class="l">${a}${o&&o.q?chev:''}</span><span class="num pl">${b}</span><span class="num mi">${c}</span><span class="num">${d}</span></div>`;
   bR+=`<div class="sec o4"><div class="h3">${svg('<path d="M3 10h18L12 4z"/><path d="M5 10v8M9 10v8M15 10v8M19 10v8M3 20h18"/>')}어디에 얼마 썼나<em>${V.m}월</em></div><div class="st tb4">
     ${t4('통장과 카드','들어옴','나감','잔액',{cls:'th'})}
-    ${aKeys.map(a=>t4(`<i class="chip2 ${/카드$|체크$/.test(a)?'cd':'bk'}"></i>`+esc(a),AT[a].i?man(AT[a].i):'',AT[a].o?man(AT[a].o):'',a in balOf?man(balOf[a]):'',{q:'acct:'+a})).join('')}
+    ${(()=>{const isC=a=>/카드$/.test(a),isK=a=>/체크$/.test(a),CHK={'신한체크':'신한 주거래','현대체크':'신한 주거래'};
+      const banks=[...new Set(aKeys.filter(a=>!isC(a)&&!isK(a)).concat(aKeys.filter(isK).map(k=>CHK[k]||'신한 주거래')))];
+      const owe=c=>PLAN?PLAN.bills.filter(b=>b.card===c).reduce((t,b)=>t+b.amt-b.paid,0):((B.cards||[]).find(x=>x.name===c)||{}).bal||0;
+      const z=a=>AT[a]||{i:0,o:0};
+      let o=banks.map(a=>t4(`<i class="chip2 bk"></i>`+esc(a),z(a).i?man(z(a).i):'',z(a).o?man(z(a).o):'',a in balOf?man(balOf[a]):'',{q:'acct:'+a})
+        +aKeys.filter(k=>isK(k)&&(CHK[k]||'신한 주거래')===a).map(k=>t4(`<span class="kid">└</span><i class="chip2 cd"></i>`+esc(k)+'<small class="kd">이 통장에서 빠짐</small>','',z(k).o?man(z(k).o):'','',{q:'acct:'+k,cls:'sub'})).join('')).join('');
+      const cards=aKeys.filter(isC);
+      if(cards.length)o+=t4('카드빚','이번 달 긁음','','갚을 돈',{cls:'th cdh'})+cards.map(c=>t4(`<i class="chip2 cd"></i>`+esc(c),'',z(c).o?man(z(c).o):'',man(owe(c)),{q:'acct:'+c,cls:'cdr'})).join('');
+      return o;})()}
     ${t4('합계',man(sI),man(sO),'',{cls:'tf'})}
-    <p class="sn">카드 나감은 이번 달 긁은 돈, 체크카드는 주거래 통장에서 빠짐</p></div></div>`;
+    <p class="sn">체크카드는 연결된 통장 밑에, 신용카드는 카드빚으로 따로 봐</p></div></div>`;
 
   /* 4. 누구한테 얼마 (거래처별) */
   const CP={};MON.forEach(x=>{if(x.from||x.r[5]!=='지출'||!x.r[3])return;const k=nice(x.r);(CP[k]=CP[k]||{s:0,n:0}).s+=x.r[3];CP[k].n++;});
