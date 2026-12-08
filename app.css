@@ -305,3 +305,6 @@ body.open .vnav{display:none}
 .fs .xpb li b{font-size:13.5px}
 .fs .xpb li small{font-size:11px}
 .plBars i.cv{height:auto;background:none;border-radius:0;overflow:visible;display:inline-grid}
+.sp span{display:inline-block;margin-right:10px}
+.sp span:last-child{margin-right:0}
+.sp .tm{font-weight:700;color:var(--ink)}

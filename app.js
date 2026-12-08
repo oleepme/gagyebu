@@ -100,7 +100,7 @@ for(let d=1;d<=V.nDays;d++){const v=V.daily[d-1]||0;const c=['c',lv(v)];let lab=
 R+=`<div class="sec o7"><div class="h3">${svg(I.cal)}${V.m}월<em class="num">${man(V.month_spent)} / ${man(V.month_limit)}</em></div>
   <div class="calw"><div class="cal" id="cal">${ch}</div></div></div>`;
 var flowInit=null;let bh='',bR='';
-/* 원장: 재무제표 3장(내 돈 지도·이번 달 벌고 쓴 돈·통장 흐름) + 돈 흐름 */
+/* 원장 페이지 */
 const B=V.book;
 if(B&&!B.err&&(B.accts||[]).length){
   const md=s=>String(s||'').slice(5,10).replace('-','/');
@@ -112,7 +112,7 @@ if(B&&!B.err&&(B.accts||[]).length){
   const owe=[['카드값',V.cash||0,'','다음 결제 때 나갈 것']].concat(EX.bs.filter(r=>r[0]==='부채').map(r=>[r[1],r[2],md(r[3]),r[4]]));
   const home=EX.bs.filter(r=>r[0]==='전세');
   const tot=a=>a.reduce((s,r)=>s+(r[1]||0),0),hv=tot(have),ow=tot(owe),net=hv-ow;
-  const li=(r,c,g)=>`<li${r[4]&&/^acct:/.test(r[4])?` class="xp" data-q="${esc(r[4])}"`:''}>${g?`<div class="ic" style="background:${g.bg};color:${g.c}">${svg(g.ic)}</div>`:''}<div class="t"><b>${esc(r[0])}</b>${r[3]||r[2]?`<small>${esc([r[2],r[3]].filter(Boolean).join(' · '))}</small>`:''}</div><span class="num" style="color:${c}">${r[1]==null?'<em>모름</em>':man(r[1])}</span></li>`;
+  const li=(r,c,g)=>`<li${r[4]&&/^acct:/.test(r[4])?` class="xp" data-q="${esc(r[4])}"`:''}>${g?`<div class="ic" style="background:${g.bg};color:${g.c}">${svg(g.ic)}</div>`:''}<div class="t"><b>${esc(r[0])}</b>${r[3]||r[2]?`<small class="sp">${[r[2],r[3]].filter(Boolean).map(v=>`<span>${esc(v)}</span>`).join('')}</small>`:''}</div><span class="num" style="color:${c}">${r[1]==null?'<em>모름</em>':man(r[1])}</span></li>`;
   bh+=`<div class="sec o1"><div class="h3">${svg('<path d="M3 21h18M5 21V10l7-6 7 6v11"/><path d="M9 21v-6h6v6"/>')}지금 내 돈 상태</div>
   <div class="fs">
     <div class="fsTop"><span>가진 돈에서 갚을 돈 빼면</span><b class="num${net<0?' neg':''}">${net<0?'-':''}${man(Math.abs(net))}</b></div>
@@ -121,7 +121,7 @@ if(B&&!B.err&&(B.accts||[]).length){
       <div><div class="fsH"><span>가진 돈</span><b class="num" style="color:#2E8A62">${man(hv)}</b></div><ul>${have.map(r=>li(r,'#1F6B4A',{bg:'#E3F3EC',c:'#2E8A62',ic:'<path d="M3 10h18L12 4z"/><path d="M5 10v8M9 10v8M15 10v8M19 10v8M3 20h18"/>'})).join('')}</ul></div>
       <div><div class="fsH"><span>갚을 돈</span><b class="num" style="color:#E0473C">${man(ow)}</b></div><ul>${owe.map((r,i)=>li(r,'#B3362D',{bg:'#FDE3E0',c:'#E0473C',ic:i?I.won:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>'})).join('')}</ul></div>
     </div>
-    ${home.length?`<div class="fsHome"><div class="fsH"><span>전세 빚 · 집에 묶인 돈이라 따로 봐</span></div><ul>${home.map(r=>li([r[1],r[2],md(r[3]),r[2]==null?'':r[4]],'#6C7390',{bg:'#fff',c:'#6C7390',ic:'<path d="M3 9.5 12 3l9 6.5V21H3z"/><path d="M9 21v-7h6v7"/>'})).join('')}</ul></div>`:''}
+    ${home.length?`<div class="fsHome"><div class="fsH"><span>전세 빚은 집에 묶인 돈이라 따로 봐</span></div><ul>${home.map(r=>li([r[1],r[2],md(r[3]),r[2]==null?'':r[4]],'#6C7390',{bg:'#fff',c:'#6C7390',ic:'<path d="M3 9.5 12 3l9 6.5V21H3z"/><path d="M9 21v-7h6v7"/>'})).join('')}</ul></div>`:''}
   </div></div>`;
   /* 월급날 전망 */
   const pd=V.payday||10, before=V.d<pd;
@@ -148,8 +148,8 @@ if(B&&!B.err&&(B.accts||[]).length){
   const LB={'확인필요':'확인 필요','카드대금':'카드값','이동':'내 통장끼리'};
   const rowLi=x=>{const r=x.r,g=KS(r),inn=r[2]==='입',mv=!!x.from,sub=String(r[6]||'').split('›')[1]||'';
     const name=mv?`${esc(x.from)}<i class="ar">${svg('<path d="M5 12h14M13 6l6 6-6 6"/>')}</i>${esc(x.to)}`:esc(r[4]||'(이름 없음)');
-    const meta=[LB[r[5]]||'',mv?'':r[1],sub,r[7]].filter(Boolean).map(esc).join(' · ');
-    return `<li><div class="ic" style="background:${g.bg};color:${g.c}">${svg(g.ic)}</div><div class="t"><b>${name}</b><small><em class="tm num">${esc(r[0].slice(11,16))}</em>${meta?' · '+meta:''}</small></div><div class="a num${inn&&!mv?' pl':''}${mv?' gy':''}">${r[3]?(mv?'':inn?'+':'−')+won(r[3]):'달러'}</div></li>`;};
+    const meta=[LB[r[5]]||'',mv?'':r[1],sub,r[7]].filter(Boolean).map(v=>`<span>${esc(v)}</span>`).join('');
+    return `<li><div class="ic" style="background:${g.bg};color:${g.c}">${svg(g.ic)}</div><div class="t"><b>${name}</b><small class="sp"><span class="tm num">${esc(r[0].slice(11,16))}</span>${meta}</small></div><div class="a num${inn&&!mv?' pl':''}${mv?' gy':''}">${r[3]?(mv?'':inn?'+':'−')+won(r[3]):'달러'}</div></li>`;};
   const dayList=xs=>{const by=[];xs.forEach(x=>{const dd=x.r[0].slice(0,10);if(!by.length||by[by.length-1][0]!==dd)by.push([dd,[]]);by[by.length-1][1].push(x);});
     return by.map(([dd,ys])=>{const dt=new Date(dd+'T00:00:00Z');return `<div class="fday"><div class="fd">${dt.getUTCMonth()+1}월 ${dt.getUTCDate()}일 ${W[dt.getUTCDay()]}</div><ul class="flow">${ys.map(rowLi).join('')}</ul></div>`;}).join('')||'<div class="fd">이번 달엔 없음</div>';};
   const ym=V.today.slice(0,7),MON=FL.filter(x=>x.r[0].slice(0,7)===ym);
@@ -163,19 +163,19 @@ if(B&&!B.err&&(B.accts||[]).length){
     if(k==='cp')return x=>!x.from&&AC(x.r[4])===v;return ()=>false;};
   const chev=`<i class="cv">${svg(IC.chev)}</i>`;
   /* 이번 달 성적표 */
-  const P=EX.pl,NM={'생활비용':'생활','문화생활비':'놀이·게임','건강':'병원·약','미분류':'분류 전','사회생활비':'경조·모임'};
+  const P=EX.pl,NM={'생활비용':'생활','문화생활비':'게임','건강':'병원','미분류':'분류 전','사회생활비':'모임'};
   const ent=o=>Object.keys(o||{}).map(k=>[NM[k]||k,o[k],k]).sort((a,b)=>b[1]-a[1]);
   const inc=ent(P.inc),fix=ent(P.fix),vari=ent(P.vari),iS=tot(inc),fS=tot(fix),vS=tot(vari),oS=fS+vS+(P.int||0),res=iS-oS;
   const vmax=Math.max(...vari.map(r=>r[1]),1);
-  const CG={'놀이·게임':'유흥','식비':'식비','구독':'구독','분류 전':'미분류','쇼핑':'쇼핑'};
+  const CG={'게임':'유흥','식비':'식비','구독':'구독','분류 전':'미분류','쇼핑':'쇼핑'};
   const bar=r=>{const g=G[CG[r[0]]]||G['필수'];return `<li class="xp" data-q="cat:${esc(r[2])}"><div class="ic" style="background:${g.bg};color:${g.c}">${svg(g.ic)}</div><span>${esc(r[0])}</span><i><b style="width:${Math.max(r[1]/vmax*100,2)}%;background:${g.c}"></b></i><em class="num">${man(r[1])}</em>${chev}</li>`;};
   bR+=`<div class="sec o3"><div class="h3">${svg(I.chart)}이번 달 성적표<em>${V.m}/${V.d}까지</em></div>
   <div class="fs">
     <div class="plRow in xp" data-q="inc"><span>들어온 돈</span><b class="num">+${man(iS)}</b>${chev}</div>
-    ${inc.length?`<div class="plSub num">${inc.map(r=>`${esc(r[0])} ${man(r[1])}`).join(' · ')}</div>`:`<div class="plSub">아직 없음${before?` · 월급은 ${pd}일`:''}</div>`}
+    ${inc.length?`<div class="plSub sp num">${inc.map(r=>`<span>${esc(r[0])} ${man(r[1])}</span>`).join('')}</div>`:`<div class="plSub">${before?`월급은 ${pd}일에 들어와`:'아직 없음'}</div>`}
     <div class="plRow out"><span>나간 돈</span><b class="num">−${man(oS)}</b></div>
-    <div class="plGrp xp" data-q="fix"><div class="plG"><span>꼭 나가는 돈</span><em class="num">${man(fS)}</em>${chev}</div><div class="plSub num">${fix.length?fix.map(r=>`${esc(r[0])} ${man(r[1])}`).join(' · '):'아직 안 나감'}</div></div>
-    <div class="plGrp xp" data-q="int"><div class="plG"><span>대출 이자</span><em class="num">${man(P.int||0)}</em>${chev}</div>${P.int?'':`<div class="plSub">17·18일에 나감</div>`}</div>
+    <div class="plGrp xp" data-q="fix"><div class="plG"><span>꼭 나가는 돈</span><em class="num">${man(fS)}</em>${chev}</div><div class="plSub sp num">${fix.length?fix.map(r=>`<span>${esc(r[0])} ${man(r[1])}</span>`).join(''):'아직 안 나감'}</div></div>
+    <div class="plGrp xp" data-q="int"><div class="plG"><span>대출 이자</span><em class="num">${man(P.int||0)}</em>${chev}</div>${P.int?'':`<div class="plSub">17일, 18일에 나감</div>`}</div>
     <div class="plGrp"><div class="plG"><span>내가 쓴 돈</span><em class="num">${man(vS)}</em></div><ul class="plBars">${vari.map(bar).join('')}</ul></div>
     <div class="plRes${res<0?' neg':''}"><span>${res<0?'지금까지 모자람':'지금까지 남음'}</span><b class="num">${res<0?'-':'+'}${man(Math.abs(res))}</b></div>
     <div class="fsNote">카드는 긁은 날 쓴 걸로 셈. 카드값 낸 거랑 내 통장끼리 옮긴 건 안 셈.${P.usd?` 달러 결제 ${P.usd}건은 원화 금액 나오면 들어감.`:''}</div>
@@ -185,8 +185,8 @@ if(B&&!B.err&&(B.accts||[]).length){
   MON.forEach(x=>{const v=x.r[3]||0;if(x.from&&x.to&&x.r[1]===x.from&&(B.accts||[]).some(a=>a.name===x.to)){addA(x.from,'o',v);addA(x.to,'i',v);}else addA(x.r[1],x.r[2]==='입'?'i':'o',v);});
   const balOf={};(B.accts||[]).forEach(a=>balOf[a.name]=['잔액',a.bal]);(B.cards||[]).forEach(c=>balOf[c.name]=['이번 달 누적',c.bal]);
   const aKeys=Object.keys(AT).sort((a,b)=>{const ra=balOf[a]?(/카드$/.test(a)?1:0):2,rb=balOf[b]?(/카드$/.test(b)?1:0):2;return ra-rb||AT[b].o-AT[a].o;});
-  bR+=`<div class="sec o4"><div class="h3">${svg(IC.bank)}어디에 얼마 썼나<em>통장·카드별 · ${V.m}월</em></div><ul class="tb">${aKeys.map(a=>{const t=AT[a],cd=/카드|체크/.test(a),g=cd?{bg:'#E1EAFC',c:'#2F5FD0',ic:IC.card}:{bg:'#E3F3EC',c:'#2E8A62',ic:IC.bank},bl=balOf[a];
-    return `<li class="xp" data-q="acct:${esc(a)}"><div class="ic" style="background:${g.bg};color:${g.c}">${svg(g.ic)}</div><div class="t"><b>${esc(a)}</b><small class="num">${t.i?`<em class="pl">+${man(t.i)}</em> `:''}${t.o?`<em>−${man(t.o)}</em>`:''} · ${t.n}건</small></div><div class="a num">${bl?`<small>${bl[0]}</small>${man(bl[1])}`:`<small>${/체크/.test(a)?'통장에서 빠짐':''}</small>`}</div>${chev}</li>`;}).join('')}</ul></div>`;
+  bR+=`<div class="sec o4"><div class="h3">${svg(IC.bank)}어디에 얼마 썼나<em>통장과 카드마다</em></div><ul class="tb">${aKeys.map(a=>{const t=AT[a],cd=/카드|체크/.test(a),g=cd?{bg:'#E1EAFC',c:'#2F5FD0',ic:IC.card}:{bg:'#E3F3EC',c:'#2E8A62',ic:IC.bank},bl=balOf[a];
+    return `<li class="xp" data-q="acct:${esc(a)}"><div class="ic" style="background:${g.bg};color:${g.c}">${svg(g.ic)}</div><div class="t"><b>${esc(a)}</b><small class="sp num">${t.i?`<span><em class="pl">들어옴 ${man(t.i)}</em></span>`:''}${t.o?`<span><em>나감 ${man(t.o)}</em></span>`:''}<span>${t.n}건</span></small></div><div class="a num">${bl?`<small>${bl[0]}</small>${man(bl[1])}`:`<small>${/체크/.test(a)?'통장에서 빠짐':''}</small>`}</div>${chev}</li>`;}).join('')}</ul></div>`;
   /* 주거래 통장 이번 달 */
   const C=EX.cf||{};
   if(C.start!=null){const st=C.start,ci=C.cin||0,co=C.cout||0,en=st+ci-co,mx=Math.max(st+ci,1);
@@ -196,15 +196,15 @@ if(B&&!B.err&&(B.accts||[]).length){
   /* 누구한테 얼마: 가게·사람별 나간 돈 */
   const CP={};MON.forEach(x=>{if(x.from||x.r[5]!=='지출'||!x.r[3])return;const k=AC(x.r[4])||'(이름 없음)';(CP[k]=CP[k]||{s:0,n:0,r:x.r}).s+=x.r[3];CP[k].n++;});
   const cps=Object.keys(CP).sort((a,b)=>CP[b].s-CP[a].s);
-  bR+=`<div class="sec o6"><div class="h3">${svg(IC.shop)}누구한테 얼마<em>${V.m}월 · 많이 쓴 순</em></div><ul class="tb" id="cpl">${cps.map((k,i)=>{const g=cg(CP[k].r[6]);
+  bR+=`<div class="sec o6"><div class="h3">${svg(IC.shop)}누구한테 얼마<em>많이 쓴 순서</em></div><ul class="tb" id="cpl">${cps.map((k,i)=>{const g=cg(CP[k].r[6]);
     return `<li class="xp${i>=8?' more':''}" data-q="cp:${esc(k)}"><div class="ic" style="background:${g.bg};color:${g.c}">${svg(g.ic)}</div><div class="t"><b>${esc(k)}</b><small>${CP[k].n}번</small></div><div class="a num">${won(CP[k].s)}</div>${chev}</li>`;}).join('')}</ul>${cps.length>8?`<button type="button" class="fmore" id="cpm">${cps.length-8}곳 더 보기</button>`:''}</div>`;
   /* 기록 전체 (평소엔 접어 둠) */
-  bR+=`<div class="sec o7"><button type="button" class="fmore" id="rawb">기록 전체 보기 · 최근 40일 ${FL.length}건</button><div id="rawv" hidden></div></div>`;
+  bR+=`<div class="sec o7"><button type="button" class="fmore" id="rawb">최근 40일 기록 ${FL.length}건 전부 보기</button><div id="rawv" hidden></div></div>`;
   var flowInit=function(){
     const vb=document.querySelector('.vbook');if(!vb)return;
     vb.addEventListener('click',e=>{
       const m=e.target.closest('#cpm');if(m){document.querySelectorAll('#cpl .more').forEach(l=>l.classList.remove('more'));m.remove();return;}
-      const rb=e.target.closest('#rawb');if(rb){const v=document.getElementById('rawv');v.hidden=!v.hidden;if(!v.hidden&&!v.innerHTML)v.innerHTML=dayList(FL);rb.textContent=v.hidden?`기록 전체 보기 · 최근 40일 ${FL.length}건`:'기록 접기';return;}
+      const rb=e.target.closest('#rawb');if(rb){const v=document.getElementById('rawv');v.hidden=!v.hidden;if(!v.hidden&&!v.innerHTML)v.innerHTML=dayList(FL);rb.textContent=v.hidden?`최근 40일 기록 ${FL.length}건 전부 보기`:'기록 접기';return;}
       const x=e.target.closest('.xp');if(!x||e.target.closest('.xpb'))return;
       const nx=x.nextElementSibling;
       if(nx&&nx.classList.contains('xpb')){nx.remove();x.classList.remove('op');return;}
