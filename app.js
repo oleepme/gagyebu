@@ -144,7 +144,7 @@ function ok(u){return /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec\?
 function get(){try{return localStorage.getItem(KEY);}catch(e){return null;}}
 function put(u){try{localStorage.setItem(KEY,u);}catch(e){}}
 var st=document.getElementById('state');
-function show(msg,retry){st.innerHTML=msg+(retry?'<br><button type="button" id="retry">다시 불러오기</button>':'');st.classList.add('on');if(retry)document.getElementById('retry').onclick=load;}
+function show(msg,retry){st.innerHTML=msg+(retry?'<br><button type="button" id="retry">다시 불러오기</button>':'');st.classList.add('on');if(retry)document.getElementById('retry').onclick=function(){load();};}
 /* 붙여 넣은 글 어디에 있든 열쇠 주소만 뽑아냄 (화면 주소째·여러 번 인코딩돼도 됨) */
 function pick(v){v=String(v||'').trim();for(var i=0;i<4;i++){var m=v.match(/https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec\?k=[\w-]+/);if(m)return m[0];try{var d=decodeURIComponent(v);if(d===v)break;v=d;}catch(e){break;}}return '';}
 var fromHash=pick(location.hash);
@@ -154,12 +154,20 @@ var CK='gagyebu_cache';
 function saveV(V){try{localStorage.setItem(CK,JSON.stringify({t:Date.now(),V:V}));}catch(e){}}
 function cached(){try{return JSON.parse(localStorage.getItem(CK)||'null');}catch(e){return null;}}
 function show2(V){st.classList.remove('on');st.innerHTML='';document.getElementById('app').innerHTML='';render(V);}
-function load(){
-  show('불러오는 중',false);
-  fetch(u+'&mode=data',{cache:'no-store'}).then(function(r){return r.json();}).then(function(V){
-    saveV(V);show2(V);
-  }).catch(function(){show('숫자를 못 받았어',true);});
+/* Claude가 시트를 고치면 저장소 ver.json의 v를 바꾼다. 앱은 켤 때 이 작은 파일만 보고, 바뀌었을 때만 숫자를 받아 옴 */
+var VK='gagyebu_ver';
+function getVer(){try{return localStorage.getItem(VK);}catch(e){return null;}}
+function setVer(v){try{if(v)localStorage.setItem(VK,v);}catch(e){}}
+function remoteVer(){return fetch('ver.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){return String(j.v||'');}).catch(function(){return '';});}
+function markVer(){remoteVer().then(setVer);}
+function load(quiet){
+  if(!quiet)show('불러오는 중',false);
+  return fetch(u+'&mode=data',{cache:'no-store'}).then(function(r){return r.json();}).then(function(V){
+    saveV(V);show2(V);return true;
+  }).catch(function(){if(!quiet)show('숫자를 못 받았어',true);return false;});
 }
+function checkVer(){remoteVer().then(function(v){if(!v||v===getVer()||busy)return;
+  load(true).then(function(okk){if(okk){setVer(v);toast('Claude가 고친 내용 반영했어');}});});}
 function toast(msg){var t=document.getElementById('toast');if(!t){t=document.createElement('div');t.id='toast';t.className='toast';document.body.appendChild(t);}t.textContent=msg;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(function(){t.classList.remove('on');},3500);}
 var busy=false;
 function btnOf(){return document.querySelector('.today.sync');}
@@ -169,7 +177,7 @@ function doSync(){
   var res;
   fetch(u+'&mode=sync',{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){res=j;return fetch(u+'&mode=data',{cache:'no-store'});})
   .then(function(r){return r.json();}).then(function(V){
-    saveV(V);show2(V);busy=false;
+    saveV(V);show2(V);busy=false;markVer();
     if(!res.ok){toast(res.msg||'정리하다 막혔어');return;}
     var m=res.added?res.added+'건 적었어':'새로 적을 문자 없음';
     if(res.unknown)m+=' · '+res.unknown+'건은 분류 모름';
@@ -178,9 +186,10 @@ function doSync(){
   }).catch(function(){busy=false;setBtn(false);toast('연결이 안 돼. 잠시 뒤 다시 눌러 줘');});
 }
 window.gSync=function(){doSync();};
-/* 켤 때는 저장해 둔 화면만. 새 숫자는 동기화 버튼으로만 (저장된 화면이 아예 없을 때만 한 번 받아 옴) */
+/* 켤 때는 저장해 둔 화면부터. 문자 정리(동기화)는 버튼으로만. Claude가 고친 게 있을 때만 조용히 숫자를 다시 받아 옴 */
 if(u&&ok(u)){var c0=cached();
-  if(c0&&c0.V)show2(c0.V);else load();
+  if(c0&&c0.V){show2(c0.V);if(getVer()==null)markVer();else checkVer();}else{load().then(markVer);}
+  document.addEventListener('visibilitychange',function(){if(!document.hidden&&getVer()!=null)checkVer();});
 }else{
   var ask=document.getElementById('ask');ask.hidden=false;
   document.getElementById('save').onclick=function(){
