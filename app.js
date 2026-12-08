@@ -58,7 +58,7 @@ let PLAN=null;
     let r=prepay;L.filter(b=>b.card==='신한카드'&&b.due>addD(pay1,5)).forEach(b=>{const x=Math.min(r,b.left);b.pre=x;b.left-=x;r-=x;});}
   const at2=L.filter(b=>b.due>=pay2&&b.due<=addD(pay2,5)),due2=at2.reduce((t,b)=>t+b.left,0),later=L.filter(b=>b.due>addD(pay2,5));
   const free=net-due2+(LOAN.got?LOAN.amt:0),days=Math.max(1,Math.round((Date.parse(pay2)-Date.parse(today))/864e5));
-  PLAN={net,before,pay1,pay2,near,keep,prepay,at2,due2,later,free,days,debt,wk:x=>Math.max(0,x)/days*7};
+  PLAN={bills:L,net,before,pay1,pay2,near,keep,prepay,at2,due2,later,free,days,debt,wk:x=>Math.max(0,x)/days*7};
   V.cash=debt;V.subs=0;V.budget=free;V.per_day=free>0?Math.floor(free/days/100)*100:0;V.days_left=days;V.end=addD(pay2,-1);V.endMd=mdOf(V.end);
 })();
 /* 정산(친구가 나눠 낸 돈)은 가계부 탭 분류 지출에서도 뺌 */
