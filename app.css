@@ -318,3 +318,14 @@ body.open .vnav{display:none}
 .cl.ov{background:#FDE3E0;color:#B3362D}
 .cl span{font-size:12.5px;font-weight:700}
 .cl b{font-family:var(--neo);font-weight:900;font-size:18px;white-space:nowrap}
+.cl.lo{background:transparent;color:#6B7280;padding:6px 16px 0;margin-top:4px}
+.cl.lo span{font-weight:300;font-size:12px}
+.cl.ln2{background:#FFF4E0;color:#8A5A00;align-items:center}
+.cl.ln2 em{font-style:normal;font-size:11px;font-weight:700;margin-left:6px;padding:2px 8px;border-radius:99px;background:#FFE1A8}
+.cl.ln2 small{display:block;font-size:11.5px;font-weight:300;margin-top:3px}
+.cl.ln2 b{text-align:right;font-size:16px}
+.cl.ln2 b small{display:block;font-family:inherit;font-size:11.5px;font-weight:400}
+.cat.zero{opacity:.85}
+.cat.zero .t b small{font-weight:300;font-size:11.5px;color:#6B7280}
+.cat.zero .r{font-weight:800;color:#B3362D}
+.cat.zero .t b small{display:inline;margin:0}
