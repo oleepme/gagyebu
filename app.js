@@ -21,7 +21,8 @@ const G={
  '필수':{bg:'#E3F3EC',c:'#2E8A62',ic:'<path d="M3 9.5 12 3l9 6.5V21H3z"/><path d="M9 21v-7h6v7"/>'},
  'AI구독':{bg:'#ECE8F8',c:'#6E5BB0',ic:'<path d="M12 3l1.9 4.6L18.5 9l-4.6 1.9L12 15.5l-1.9-4.6L5.5 9l4.6-1.4z"/>'},
  '기타구독':{bg:'#ECE8F8',c:'#6E5BB0',ic:I.ref},
- '구독':{bg:'#ECE8F8',c:'#6E5BB0',ic:I.ref}
+ '구독':{bg:'#ECE8F8',c:'#6E5BB0',ic:I.ref},
+ '고정비':{bg:'#E3F3EC',c:'#2E8A62',ic:'<path d="M3 9.5 12 3l9 6.5V21H3z"/><path d="M9 21v-7h6v7"/>'}
 };
 const gOf=g=>G[g]||G['미분류'];
 const svg=(p,st)=>`<svg class="i" viewBox="0 0 24 24"${st?` style="${st}"`:''}>${p}</svg>`;
@@ -121,10 +122,10 @@ function open(btn,d){
     mix.innerHTML=`<div class="mix">${ks.map(k=>`<i style="flex:${by[k]};background:${gOf(k).c}"></i>`).join('')}</div><div class="mixk">${ks.map(k=>`<span class="num"><i style="background:${gOf(k).c}"></i>${esc(k)} ${won(by[k])}</span>`).join('')}</div>`;
   }else{totEl.innerHTML=pl.length?'<span style="font-size:22px">예정</span>':`0<small>원</small>`;vs.innerHTML='';mix.innerHTML='';}
   const row=r=>{const g=gOf(r[1]),sub=subLabel(r[1],r[2],r[0]);return `<li><div class="ic" style="background:${g.bg};color:${g.c}">${svg(g.ic)}</div><div class="t"><b>${esc(cleanMemo(r[0])||'(이름 없음)')}</b><small>${r[5]?`<em class="tm num">${esc(r[5])}</em> · `:''}${esc(r[1])}${sub&&sub!==r[1]?' · '+esc(sub):''}${r[3]?' · '+esc(r[3]):''}</small></div><div class="a num">${won(r[4])}</div></li>`;};
-  const prow=p=>{const g=G['구독'];return `<li class="plan"><div class="ic" style="background:${g.bg};color:${g.c}">${svg(g.ic)}</div><div class="t"><b>${esc(p[0])}<span class="tagp">예정</span></b><small>구독${p[2]?' · '+esc(p[2]):''}</small></div><div class="a num">${won(p[1])}</div></li>`;};
+  const prow=p=>{const k=p[3]||'구독',g=G[k]||G['구독'];return `<li class="plan"><div class="ic" style="background:${g.bg};color:${g.c}">${svg(g.ic)}</div><div class="t"><b>${esc(p[0])}<span class="tagp">예정</span></b><small>${esc(k)}${p[2]?' · '+esc(p[2]):''}</small></div><div class="a num">${won(p[1])}</div></li>`;};
   let s='';
   if(tx.length)s+=`<ul>${tx.map(row).join('')}</ul>`;
-  if(pl.length)s+=`<ul>${pl.map(prow).join('')}</ul>`;
+  if(pl.length)s+=`<ul>${pl.slice().sort((a,b)=>((a[3]==='고정비')?0:1)-((b[3]==='고정비')?0:1)).map(prow).join('')}</ul>`;
   if(!tx.length&&!pl.length)s=`<div class="empty">${d<=T?'이날은 쓴 돈이 없어':'아직 나갈 돈 없음'}</div>`;
   if(d===V.payday)s+=`<div class="note">월급날</div>`;
   if(d===endD)s+=`<div class="note">${esc(V.endMd)}까지가 지금 쓸 수 있는 기간이야</div>`;
