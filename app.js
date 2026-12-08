@@ -188,8 +188,8 @@ function doSync(){
 window.gSync=function(){doSync();};
 /* 켤 때는 저장해 둔 화면부터. 문자 정리(동기화)는 버튼으로만. Claude가 고친 게 있을 때만 조용히 숫자를 다시 받아 옴 */
 if(u&&ok(u)){var c0=cached();
-  if(c0&&c0.V){show2(c0.V);if(getVer()==null)markVer();else checkVer();}else{load().then(markVer);}
-  document.addEventListener('visibilitychange',function(){if(!document.hidden&&getVer()!=null)checkVer();});
+  if(c0&&c0.V){show2(c0.V);checkVer();}else{load().then(markVer);}
+  document.addEventListener('visibilitychange',function(){if(!document.hidden)checkVer();});
 }else{
   var ask=document.getElementById('ask');ask.hidden=false;
   document.getElementById('save').onclick=function(){
