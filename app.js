@@ -38,7 +38,7 @@ let PLAN=null;
   for(let d=V.d;d<=V.nDays;d++)(V.plans[d]||[]).forEach(p=>{if(p[3]==='구독'||(p[3]==='고정비'&&/카드|체크/.test(p[2]||'')))out+=p[1];});
   const days=V.nDays-V.d+1,free=room-out+(LOAN.got?LOAN.amt:0);
   PLAN={room,out,free,days,wk:d=>Math.max(0,d)/days*7};
-  V.subs=out;V.budget=free;V.per_day=free>0?Math.floor(free/days/100)*100:0;V.days_left=days;
+  V.subs=out;V.cash=debt;V.budget=free;V.per_day=free>0?Math.floor(free/days/100)*100:0;V.days_left=days;
   V.end=V.today.slice(0,8)+String(V.nDays).padStart(2,'0');V.endMd=V.m+'/'+V.nDays;
 })();
 const T=V.d, perDay=V.per_day||0, todayLeft=perDay-V.today_spent;
@@ -84,7 +84,7 @@ let R=`<div class="sec o4"><div class="h3">${svg(I.chart)}하루하루</div>
 /* 아껴야 할 것 */
 const pace=V.d/V.nDays*100;
 R+=`<div class="sec o5"><div class="h3">${svg(I.won)}아껴야 할 것</div><div class="cats">`+V.cats.map(c=>{const g=gOf(c.group),z=c.limit<=1,ov=!z&&c.over>0,p=z?0:Math.min(c.spent/c.limit*100,100);
-  if(z)return `<div class="cat zero"><div class="ic" style="background:${g.bg};color:${g.c}">${svg(g.ic)}</div><div class="t"><b>${esc(c.group)}${c.group==='유흥'?'<small> 게임, AI채팅</small>':''}</b><small class="num">이번 달 ${man(c.spent)} 썼어. 이제 0원</small></div><div class="r">끊음</div></div>`;
+  if(z)return `<div class="cat zero"><div class="ic" style="background:${g.bg};color:${g.c}">${svg(g.ic)}</div><div class="t"><b>${esc(c.group)}${c.group==='유흥'?'<small> 게임, AI채팅</small>':''}</b><small class="num">${c.spent?`이번 달 ${man(c.spent)} 썼어. `:''}이제 0원</small></div><div class="r">끊음</div></div>`;
   return `<div class="cat${ov?' over':''}"><div class="ic" style="${ov?'background:rgba(255,255,255,.22)':`background:${g.bg};color:${g.c}`}">${svg(g.ic)}</div>
   <div class="t"><b>${esc(c.group)}</b><div class="tr"><i style="width:${p}%;background:${ov?'#fff':g.c}"></i><b class="pace" style="left:${pace}%"></b></div><small class="num">${man(c.spent)} / ${man(c.limit)}</small></div>
   <div class="r num">${ov?man(c.over)+' 넘음':won(c.per_day)+'원'}${ov?'':'<small>하루</small>'}</div></div>`;}).join('')
