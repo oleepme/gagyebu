@@ -38,7 +38,7 @@ let PLAN=null;
   for(let d=V.d;d<=V.nDays;d++)(V.plans[d]||[]).forEach(p=>{if(p[3]==='구독'||(p[3]==='고정비'&&/카드|체크/.test(p[2]||'')))out+=p[1];});
   const days=V.nDays-V.d+1,free=room-out+(LOAN.got?LOAN.amt:0);
   PLAN={room,out,free,days,wk:d=>Math.max(0,d)/days*7};
-  V.budget=free;V.per_day=free>0?Math.floor(free/days/100)*100:0;V.days_left=days;
+  V.subs=out;V.budget=free;V.per_day=free>0?Math.floor(free/days/100)*100:0;V.days_left=days;
   V.end=V.today.slice(0,8)+String(V.nDays).padStart(2,'0');V.endMd=V.m+'/'+V.nDays;
 })();
 const T=V.d, perDay=V.per_day||0, todayLeft=perDay-V.today_spent;
@@ -60,7 +60,7 @@ h+=`<div class="wallet o2"><div class="wh"><b>갚을 돈 ${man(V.cash)}</b></div
   <div class="card${bud<0?' ov':''}">${chip}${nfc}<div class="exp">유효기간<b class="num">${esc(V.endMd)}</b></div>
   <div class="k">${bud<0?'이미 넘은 돈':PLAN?`${V.m}월 끝까지 쓸 돈`:'쓸 수 있는 돈'}</div>
   <div class="v num">${Math.abs(bm)}<small>만</small></div>
-  <div class="ft"><b class="num">${bud<0?'카드값을 못 막아':`하루 ${won(perDay)}원 · ${V.days_left}일`}</b></div></div><!--CL-->${PLAN?`<div class="cl lo"><span>${esc(V.m+'/'+V.nDays)}까지 남은 구독, 공과금 ${man(PLAN.out)} 빼고 계산</span></div>`+(LOAN.got?'':`<div class="cl ln2"><span>생활비 대출 ${man(LOAN.amt)} <em>대기</em><small>아직 없는 돈. 갚는 날 ${esc(LOAN.repay)}</small></span><b class="num">받으면 ${man(PLAN.free+LOAN.amt)}<small>주 ${man(PLAN.wk(PLAN.free+LOAN.amt))}</small></b></div>`):''}</div>`;
+  <div class="ft"><b class="num">${bud<0?'카드값을 못 막아':`하루 ${won(perDay)}원 · ${V.days_left}일`}</b></div></div><!--CL-->${PLAN?``+(LOAN.got?'':`<div class="cl ln2"><span>생활비 대출 ${man(LOAN.amt)} <em>대기</em><small>아직 없는 돈. 갚는 날 ${esc(LOAN.repay)}</small></span><b class="num">받으면 ${man(PLAN.free+LOAN.amt)}<small>주 ${man(PLAN.wk(PLAN.free+LOAN.amt))}</small></b></div>`):''}</div>`;
 
 /* 한마디 */
 if(V.talk||V.checks.length){
