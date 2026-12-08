@@ -335,3 +335,4 @@ body.open .vnav{display:none}
 .st .tr.sub{border-top:1px dashed var(--line)}
 .st .tr.cdh{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
 .st .tr.cdr .num:last-child{color:#B3362D}
+.st .tr .kd{margin-left:6px;font-size:11px;font-weight:300;color:var(--mute)}

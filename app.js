@@ -257,11 +257,12 @@ if(B&&!B.err&&(B.accts||[]).length){
 
   /* 4. 누구한테 얼마 (거래처별) */
   const CP={};MON.forEach(x=>{if(x.from||x.r[5]!=='지출'||!x.r[3])return;const k=nice(x.r);(CP[k]=CP[k]||{s:0,n:0}).s+=x.r[3];CP[k].n++;});
+  MON.forEach(x=>{if(x.from||x.r[5]!=='정산'||x.r[2]!=='입')return;const m=String(x.r[7]||'');const k=Object.keys(CP).find(k=>k.length>1&&m.includes(k));if(k){CP[k].s=Math.max(0,CP[k].s-x.r[3]);CP[k].half=1;}});
   const cps=Object.keys(CP).sort((a,b)=>CP[b].s-CP[a].s);
   const t3=(a,b,c,o)=>`<div class="tr${o&&o.cls?' '+o.cls:''}${o&&o.q?' xp':''}"${o&&o.q?` data-q="${esc(o.q)}"`:''}${o&&o.w!=null?` style="--w:${Math.max(o.w,3)}%"`:''}><span class="l">${a}${o&&o.q?chev:''}</span><span class="num">${b}</span><span class="num">${c}</span></div>`;
   bR+=`<div class="sec o5"><div class="h3">${svg('<path d="M3 9h18l-1.5 11h-15z"/><path d="M8 9V6a4 4 0 0 1 8 0v3"/>')}누구한테 얼마<em>${V.m}월, 많이 쓴 순서</em></div><div class="st tb3" id="cpl">
     ${t3('가게나 사람','횟수','쓴 돈',{cls:'th'})}
-    ${cps.map((k,i)=>t3(esc(k),CP[k].n+'번',won(CP[k].s),{q:'cp:'+k,cls:(i>=10?'more ':'')+(i<3?'top':''),w:CP[k].s/CP[cps[0]].s*100})).join('')}
+    ${cps.map((k,i)=>t3(esc(k)+(CP[k].half?'<small class="kd"> 친구 몫 뺌</small>':''),CP[k].n+'번',won(CP[k].s),{q:'cp:'+k,cls:(i>=10?'more ':'')+(i<3?'top':''),w:CP[k].s/CP[cps[0]].s*100})).join('')}
     ${cps.length>10?`<button type="button" class="smore" id="cpm">${cps.length-10}곳 더 보기</button>`:''}</div></div>`;
 
   /* 기록 전체 (접어 둠) */
