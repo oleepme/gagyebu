@@ -99,7 +99,7 @@ for(let d=1;d<=V.nDays;d++){const v=V.daily[d-1]||0;const c=['c',lv(v)];let lab=
   ch+=`<button type="button" class="${c.join(' ')}" data-d="${d}" aria-label="${V.m}월 ${d}일 상세"><b>${d}</b><span class="num">${lab}</span></button>`;}
 R+=`<div class="sec o7"><div class="h3">${svg(I.cal)}${V.m}월<em class="num">${man(V.month_spent)} / ${man(V.month_limit)}</em></div>
   <div class="calw"><div class="cal" id="cal">${ch}</div></div></div>`;
-var flowInit=null;
+var flowInit=null;let bh='',bR='';
 /* 원장: 통장 잔액 · 월급날 전망 · 돈 흐름 */
 const B=V.book;
 if(B&&!B.err&&(B.accts||[]).length){
@@ -110,7 +110,7 @@ if(B&&!B.err&&(B.accts||[]).length){
   const pd=V.payday||10, before=V.d<pd;
   const left=main.bal+(B.pay||0)-(B.fixIn||0)-(V.cash||0);
   const eq=[['지금 주거래',main.bal,''],['월급',B.pay||0,'+'],['고정비 통장으로',B.fixIn||0,'−'],['카드값',V.cash||0,'−']];
-  h+=`<div class="sec o6"><div class="h3">${svg('<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>')}통장</div><div class="accs">${accR}</div>
+  bh+=`<div class="sec o1"><div class="h3">${svg('<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>')}통장</div><div class="accs">${accR}</div>
   <div class="pdo${left<0?' ov':''}"><div class="pk">${before?`${V.m}월 ${pd}일 월급날 지나면`:`다음 월급날(${pd}일) 기준`}</div>
   <div class="pv num">${left<0?'-':''}${man(Math.abs(left))}<small>${left<0?' 모자람':' 남음'}</small></div>
   <div class="peq num">${eq.map(e=>`<span>${e[2]?`<i>${e[2]}</i>`:''}${esc(e[0])} ${man(e[1])}</span>`).join('')}</div></div></div>`;
@@ -120,22 +120,35 @@ if(B&&!B.err&&(B.accts||[]).length){
   const S=B.sum||{},sv=(k,f)=>(S[k]&&S[k][f])||0;
   const tops=[['쓴 돈',sv('지출','o')+sv('이자','o'),'지출'],['들어온 돈',sv('수입','i')+sv('정산','i')+sv('환불','i'),'수입'],['카드값 낸 것',sv('카드대금','o'),'카드대금'],['내 통장끼리',sv('이동','i')+sv('이동','o'),'이동']];
   const F={all:()=>true,out:r=>r[5]==='지출'||r[5]==='이자',in:r=>r[2]==='입'&&r[5]!=='이동',mv:r=>r[5]==='이동'||r[5]==='카드대금'};
-  R+=`<div class="sec o8"><div class="h3">${svg(I.won)}돈 흐름<em>${V.m}월</em></div>
-  <div class="fsum">${tops.map(t=>`<div><i style="background:${kc(t[2])[0]}"></i><span>${t[0]}</span><b class="num">${man(t[1])}</b></div>`).join('')}</div>
+  bh+=`<div class="sec o2"><div class="h3">${svg(I.chart)}${V.m}월 돈 흐름 합계</div>
+  <div class="fsum">${tops.map(t=>`<div><i style="background:${kc(t[2])[0]}"></i><span>${t[0]}</span><b class="num">${man(t[1])}</b></div>`).join('')}</div></div>`;
+  bR+=`<div class="sec o3"><div class="h3">${svg(I.won)}돈 흐름<em>최근 40일</em></div>
   <div class="ftab" id="ftab"><button type="button" data-f="all" class="on">전체</button><button type="button" data-f="out">쓴 돈</button><button type="button" data-f="in">들어온 돈</button><button type="button" data-f="mv">이동·카드값</button></div>
   <ul class="flow" id="flow"></ul><button type="button" class="fmore" id="fmore">더 보기</button></div>`;
   var flowInit=function(){
-    let f='all',n=30;const ul=document.getElementById('flow'),mo=document.getElementById('fmore');
+    let f='all',n=60;const ul=document.getElementById('flow'),mo=document.getElementById('fmore');
     const draw=()=>{const L=(B.flow||[]).filter(F[f]);let s='',last='';
       L.slice(0,n).forEach(r=>{const dd=r[0].slice(0,10);if(dd!==last){last=dd;const dt=new Date(dd+'T00:00:00Z');s+=`<li class="fd">${dt.getUTCMonth()+1}월 ${dt.getUTCDate()}일 ${W[dt.getUTCDay()]}</li>`;}
         const c=kc(r[5]),inn=r[2]==='입',gray=r[5]==='이동'||r[5]==='카드대금';
-        s+=`<li class="fr${gray?' gr':''}"><i class="fk" style="background:${c[1]};color:${c[0]}">${esc(r[5]||'?')}</i><div class="t"><b>${esc(r[4]||'(이름 없음)')}</b><small><em class="tm num">${esc(r[0].slice(11,16))}</em> · ${esc(r[1])}${r[6]?' · '+esc(r[6]):''}${r[7]?' · '+esc(r[7]):''}</small></div><div class="a num" style="color:${inn?'#2E8A62':gray?'#9AA0A8':'var(--ink)'}">${inn?'+':'−'}${r[3]?won(r[3]):'달러'}</div></li>`;});
+        s+=`<li class="fr${gray?' gr':''}"><i class="fk" style="background:${c[1]};color:${c[0]}">${esc(r[5]||'?')}</i><div class="t"><b>${esc(r[4]||'(이름 없음)')}</b><small><em class="tm num">${esc(r[0].slice(11,16))}</em> · ${esc(r[1])}${r[6]?' · '+esc(r[6]):''}${r[7]?' · '+esc(r[7]):''}</small></div><div class="a num" style="color:${inn?'#2E8A62':gray?'#9AA0A8':'var(--ink)'}">${r[3]?(inn?'+':'−')+won(r[3]):'달러'}</div></li>`;});
       ul.innerHTML=s||'<li class="fd">없음</li>';mo.style.display=L.length>n?'':'none';};
-    document.getElementById('ftab').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;f=b.dataset.f;n=30;document.querySelectorAll('#ftab button').forEach(x=>x.classList.toggle('on',x===b));draw();});
-    mo.addEventListener('click',()=>{n+=40;draw();});
+    document.getElementById('ftab').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;f=b.dataset.f;n=60;document.querySelectorAll('#ftab button').forEach(x=>x.classList.toggle('on',x===b));draw();});
+    mo.addEventListener('click',()=>{n+=60;draw();});
     draw();};
 }
-document.getElementById('app').innerHTML=`<div class="colL">${h}</div><div class="colR">${R}</div>`;
+let VW='main';try{VW=localStorage.getItem('gagyebu_view')||'main';}catch(e){}
+if(!bh)VW='main';
+document.getElementById('app').innerHTML=`<div class="view vmain${VW==='main'?'':' off'}"><div class="colL">${h}</div><div class="colR">${R}</div></div>`
+  +(bh?`<div class="view vbook${VW==='book'?'':' off'}"><div class="colL">${bh}</div><div class="colR">${bR}</div></div>`:'');
+let nav=document.getElementById('vnav');if(nav)nav.remove();
+if(bh){nav=document.createElement('nav');nav.id='vnav';nav.className='vnav';
+  nav.innerHTML=`<button type="button" data-v="main"${VW==='main'?' class="on"':''}>가계부</button><button type="button" data-v="book"${VW==='book'?' class="on"':''}>원장</button>`;
+  document.body.appendChild(nav);
+  nav.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const v=b.dataset.v;
+    nav.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
+    document.querySelector('.vmain').classList.toggle('off',v!=='main');document.querySelector('.vbook').classList.toggle('off',v!=='book');
+    try{localStorage.setItem('gagyebu_view',v);}catch(e){}
+    window.scrollTo(0,0);document.querySelectorAll('.colL,.colR').forEach(c=>c.scrollTop=0);});}
 if(flowInit)flowInit();
 
 /* 체크 (이 폰에만 기억) */
