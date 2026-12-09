@@ -31,6 +31,8 @@ const subLabel=(g,sub,memo)=>(g==='술'||g==='유흥')&&CVS.test(String(memo||''
 const cleanMemo=s=>String(s||'').replace(/\((문자 잘림[^)]*|해외 원화결제)\)/g,'').trim();
 /* 카드 결제일 규칙(카드사 공식, 일시불): 신한 10일 = 전전월 27일~전월 26일 사용분, 현대 12일 = 전월 1일~말일 사용분 */
 const LOAN={amt:300000,got:false,repay:'1/10'}; /* 생활비 대출. 들어오면 got:true */
+/* 경조사: 월급날 주거래에 먼저 남겨 두는 돈(카드 아님). 그 월급 기간(이번 달 월급날~다음 월급 전날) 안 날짜만 뺌. 현황판 '경조' 줄과 같게 */
+const EVENT=[{d:'2026-12-12',amt:200000,n:'남수오빠 결혼(창원) 축의금+차비'},{d:'2026-12-26',amt:100000,n:'마댈님 결혼 축의금'}];
 const isoD=(y,m,d)=>new Date(Date.UTC(y,m-1,d)).toISOString().slice(0,10);
 const addD=(s,n)=>{const t=new Date(s+'T00:00:00Z');t.setUTCDate(t.getUTCDate()+n);return t.toISOString().slice(0,10);};
 const mdOf=s=>Number(s.slice(5,7))+'/'+Number(s.slice(8));
@@ -54,11 +56,15 @@ let PLAN=null;
   const debt=L.reduce((t,b)=>t+b.amt-b.paid,0);
   /* 월급날: 그날부터 5일 안에 나갈 청구는 통장에 남기고, 나머지는 다음 신한 청구에 미리 넣음 */
   const before=V.d<pd,pay1=isoD(ty,tm,pd),pay2=isoD(ty,tm+1,pd);let keep=0,prepay=0,near=[];
-  if(before){near=L.filter(b=>b.due>=pay1&&b.due<=addD(pay1,5));keep=near.reduce((t,b)=>t+b.left,0);prepay=Math.max(0,net-keep);
+  const evs=EVENT.filter(e=>e.d>=pay1&&e.d<pay2),ev=evs.reduce((t,e)=>t+e.amt,0);
+  evs.forEach(e=>{if(e.d.slice(0,7)!==today.slice(0,7))return;const d=+e.d.slice(8);(V.plans[d]=V.plans[d]||[]).push([e.n,e.amt,'주거래 (경조사)']);
+    const dd=Math.round((Date.parse(e.d)-Date.parse(today))/864e5);if(dd>=0&&!(V.next||[]).some(n=>n.name===e.n))(V.next=V.next||[]).push({date:e.d,md:mdOf(e.d),dday:dd,name:e.n,amount:e.amt});});
+  if(V.next)V.next.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
+  if(before){near=L.filter(b=>b.due>=pay1&&b.due<=addD(pay1,5));keep=near.reduce((t,b)=>t+b.left,0);prepay=Math.max(0,net-ev-keep);
     let r=prepay;L.filter(b=>b.card==='신한카드'&&b.due>addD(pay1,5)).forEach(b=>{const x=Math.min(r,b.left);b.pre=x;b.left-=x;r-=x;});}
   const at2=L.filter(b=>b.due>=pay2&&b.due<=addD(pay2,5)),due2=at2.reduce((t,b)=>t+b.left,0),later=L.filter(b=>b.due>addD(pay2,5));
-  const free=net-due2+(LOAN.got?LOAN.amt:0),days=Math.max(1,Math.round((Date.parse(pay2)-Date.parse(today))/864e5));
-  PLAN={bills:L,net,before,pay1,pay2,near,keep,prepay,at2,due2,later,free,days,debt,wk:x=>Math.max(0,x)/days*7};
+  const free=net-ev-due2+(LOAN.got?LOAN.amt:0),days=Math.max(1,Math.round((Date.parse(pay2)-Date.parse(today))/864e5));
+  PLAN={bills:L,net,ev,evs,before,pay1,pay2,near,keep,prepay,at2,due2,later,free,days,debt,wk:x=>Math.max(0,x)/days*7};
   V.cash=debt;V.subs=0;V.budget=free;V.per_day=free>0?Math.floor(free/days/100)*100:0;V.days_left=days;V.end=addD(pay2,-1);V.endMd=mdOf(V.end);
 })();
 const T=V.d, perDay=V.per_day||0, todayLeft=perDay-V.today_spent;
@@ -80,7 +86,7 @@ h+=`<div class="wallet o2"><div class="wh"><b>갚을 돈 ${man(V.cash)}</b></div
   <div class="card${bud<0?' ov':''}">${chip}${nfc}<div class="exp">유효기간<b class="num">${esc(V.endMd)}</b></div>
   <div class="k">${bud<0?'이미 넘은 돈':PLAN?`${mdOf(PLAN.pay2)} 월급날까지 쓸 돈`:'쓸 수 있는 돈'}</div>
   <div class="v num">${Math.abs(bm)}<small>만</small></div>
-  <div class="ft"><b class="num">${bud<0?'카드값을 못 막아':`하루 ${won(perDay)}원 · ${V.days_left}일`}</b></div></div><!--CL-->${PLAN?`<div class="cl ov"><span>${mdOf(PLAN.pay2)} 월급날 낼 카드값</span><b class="num">${man(PLAN.due2)}</b></div>`+(PLAN.before?`<div class="cl lo"><span>${mdOf(PLAN.pay1)} 월급 ${man(PLAN.net)}: ${PLAN.near.map(b=>b.card.replace('카드','')+' '+mdOf(b.due)).join(', ')||'바로 나갈 카드값'} ${man(PLAN.keep)} 남기고 신한에 ${man(PLAN.prepay)} 미리</span></div>`:'')+(LOAN.got?'':`<div class="cl ln2"><span>생활비 대출 ${man(LOAN.amt)} <em>대기</em><small>아직 없는 돈. 갚는 날 ${esc(LOAN.repay)}</small></span><b class="num">받으면 ${man(PLAN.free+LOAN.amt)}<small>주 ${man(PLAN.wk(PLAN.free+LOAN.amt))}</small></b></div>`):''}</div>`;
+  <div class="ft"><b class="num">${bud<0?'카드값을 못 막아':`하루 ${won(perDay)}원 · ${V.days_left}일`}</b></div></div><!--CL-->${PLAN?`<div class="cl ov"><span>${mdOf(PLAN.pay2)} 월급날 낼 카드값</span><b class="num">${man(PLAN.due2)}</b></div>`+(PLAN.before?`<div class="cl lo"><span>${mdOf(PLAN.pay1)} 월급 ${man(PLAN.net)}: ${PLAN.near.map(b=>b.card.replace('카드','')+' '+mdOf(b.due)).join(', ')||'바로 나갈 카드값'} ${man(PLAN.keep)} 남기고 신한에 ${man(PLAN.prepay)} 미리</span></div>`:'')+(PLAN.ev?`<div class="cl lo"><span>경조사 ${man(PLAN.ev)} 먼저 떼 둠: ${PLAN.evs.map(e=>mdOf(e.d)+' '+esc(e.n)+' '+man(e.amt)).join(', ')}</span></div>`:'')+(LOAN.got?'':`<div class="cl ln2"><span>생활비 대출 ${man(LOAN.amt)} <em>대기</em><small>아직 없는 돈. 갚는 날 ${esc(LOAN.repay)}</small></span><b class="num">받으면 ${man(PLAN.free+LOAN.amt)}<small>주 ${man(PLAN.wk(PLAN.free+LOAN.amt))}</small></b></div>`):''}</div>`;
 
 /* 한마디 */
 if(V.talk||V.checks.length){
