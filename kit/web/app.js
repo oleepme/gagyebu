@@ -55,7 +55,7 @@ let PLAN=null;
   for(let d=V.d;d<=V.nDays;d++)(V.plans[d]||[]).forEach(p=>{const c=Object.keys(CARD).find(k=>CARD[k].re.test(p[2]||''));if(c)add(c,CARD[c].due(isoD(ty,tm,d)),p[1],'fut');});
   /* 지난 결제일 뒤에 따로 낸 카드값(즉시결제)은 이른 청구부터 뺌. 결제일 아침 10시 전 출금은 정기 자동출금 */
   Object.keys(CARD).forEach(c=>{let last=isoD(ty,tm,CARD[c].day);if(last>=today)last=isoD(ty,tm-1,CARD[c].day);
-    let paid=(B0.flow||[]).filter(r=>r[5]==='카드대금'&&r[2]==='출'&&CARD[c].re.test(r[4]||'')&&r[0].slice(0,10)>=last&&r[0].slice(0,10)<=today&&!(r[0].slice(0,10)===last&&r[0].slice(11)<'10:00')).reduce((t,r)=>t+r[3],0);
+    let paid=(B0.flow||[]).filter(r=>(r[5]==='카드대금'||r[5]==='확인필요')&&r[2]==='출'&&CARD[c].re.test(r[4]||'')&&r[0].slice(0,10)>=last&&r[0].slice(0,10)<=today&&!(r[0].slice(0,10)===last&&r[0].slice(11)<'10:00')).reduce((t,r)=>t+r[3],0);
     Object.values(bills).filter(b=>b.card===c).sort((a,b)=>a.due<b.due?-1:1).forEach(b=>{const x=Math.min(paid,b.amt+b.fut);b.paid+=x;paid-=x;});});
   const L=Object.values(bills).map(b=>Object.assign(b,{left:b.amt+b.fut-b.paid})).sort((a,b)=>a.due<b.due?-1:a.due>b.due?1:a.card<b.card?-1:1);
   const debt=L.reduce((t,b)=>t+b.amt-b.paid,0);
