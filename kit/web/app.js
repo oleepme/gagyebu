@@ -335,8 +335,8 @@ function open(btn,d){
     if(r[5]==='이동'){const j=fr.findIndex((q,k)=>k!==i&&!usd.has(k)&&q[5]==='이동'&&q[3]===r[3]&&q[2]!==r[2]&&q[1]!==r[1]&&Math.abs(tm(q[0])-tm(r[0]))<=180000);
       if(j>=0){usd.add(j);const o=r[2]==='출'?r:fr[j],n=r[2]==='출'?fr[j]:r;mv.push([o[0],sh(o[1])+' → '+sh(n[1]),'이체',o[3],'']);return;}}
     const inn=r[2]==='입',other=String(r[4]||'').replace(/^(이희진|본인)$/,'내 다른 통장').replace(/^머니박스.*/,'머니박스');
-    mv.push([r[0],r[5]==='카드대금'?sh(r[1])+' → '+other:inn?(r[5]==='수입'?(/월급/.test(r[6]||'')?'월급 ('+r[4]+')':other):other+' → '+sh(r[1])):sh(r[1])+' → '+other,r[5]==='수입'?'입금':r[5],r[3],inn&&r[5]!=='이동'?'+':'']);});
-  if(mv.length)s+=`<div class="mvh">돈 이동</div><ul class="mvl">${mv.map(m=>`<li><div class="t"><b>${esc(m[1])}</b><small><em class="tm num">${esc(m[0].slice(11,16))}</em> · ${esc(m[2])}</small></div><div class="a num${m[4]?' pl':''}">${m[4]}${won(m[3])}</div></li>`).join('')}</ul>`;
+    mv.push([r[0],r[5]==='카드대금'?sh(r[1])+' → '+other:inn?(r[5]==='수입'?(/월급/.test(r[6]||'')?'월급 ('+r[4]+')':other):other+' → '+sh(r[1])):sh(r[1])+' → '+other,r[5]==='수입'?'입금':r[5],r[3],inn&&r[5]!=='이동'?'+':'',r[7]||'']);});
+  if(mv.length)s+=`<div class="mvh">돈 이동</div><ul class="mvl">${mv.map(m=>`<li><div class="t"><b>${esc(m[1])}</b><small><em class="tm num">${esc(m[0].slice(11,16))}</em> · ${esc(m[2])}${m[5]?' · '+esc(m[5]):''}</small></div><div class="a num${m[4]?' pl':''}">${m[4]}${won(m[3])}</div></li>`).join('')}</ul>`;
   if(!tx.length&&!pl.length&&!mv.length)s=`<div class="empty">${d<=T?'이날은 쓴 돈이 없어':'아직 나갈 돈 없음'}</div>`;
   if(d===V.payday)s+=`<div class="note">월급날</div>`;
   if(d===endD)s+=`<div class="note">${esc(V.endMd)}까지가 지금 쓸 수 있는 기간이야</div>`;
