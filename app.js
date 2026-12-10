@@ -369,8 +369,12 @@ function load(quiet){
     saveV(V);show2(V);return true;
   }).catch(function(){if(!quiet)show('숫자를 못 받았어',true);return false;});
 }
-function checkVer(){remoteVer().then(function(v){if(!v||v===getVer()||busy)return;
-  load(true).then(function(okk){if(okk){setVer(v);toast('Claude가 고친 내용 반영했어');}});});}
+/* ver.json이 바뀌었거나, 저장된 숫자가 10분 넘게 묵었으면 조용히 새로 받음 (5분마다 원장에 붙는 문자는 ver.json을 안 바꾸니까) */
+var STALE=10*60*1000,lastChk=0;
+function checkVer(){if(busy||Date.now()-lastChk<30000)return;lastChk=Date.now();
+  remoteVer().then(function(v){var c=cached(),old=!c||!c.t||Date.now()-c.t>STALE,nv=v&&v!==getVer();if(!nv&&!old)return;
+  load(true).then(function(okk){if(okk){if(v)setVer(v);toast(nv?'Claude가 고친 내용 반영했어':'새 숫자 받아 왔어');}else toast('새 숫자를 못 받았어. 동기화 눌러 줘');});});}
+setInterval(function(){if(!document.hidden)checkVer();},60000);
 function toast(msg){var t=document.getElementById('toast');if(!t){t=document.createElement('div');t.id='toast';t.className='toast';document.body.appendChild(t);}t.textContent=msg;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(function(){t.classList.remove('on');},3500);}
 var busy=false;
 function btnOf(){return document.querySelector('.today.sync');}
