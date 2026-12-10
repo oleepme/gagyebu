@@ -336,3 +336,8 @@ body.open .vnav{display:none}
 .st .tr.cdh{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
 .st .tr.cdr .num:last-child{color:#B3362D}
 .st .tr .kd{margin-left:6px;font-size:11px;font-weight:300;color:var(--mute)}
+
+.mvh{margin:14px 0 4px;font-size:12px;font-weight:700;color:var(--mute)}
+.sheet .mvl li .a{color:var(--mute)}
+.sheet .mvl li .a.pl{color:#2E8A62}
+.sheet .mvl li .t{padding-left:2px}
